@@ -15,7 +15,7 @@ import type { Wallet } from '../model/types'
 import { usePipelineStream } from './hooks/use-pipeline-stream'
 import { useProgressionNotice } from './hooks/use-progression-notice'
 import { RoomChatSidebar } from './room-chat-sidebar'
-import { RoomSidebar } from './room-sidebar'
+import { RoomSidebar, type SidebarPage } from './room-sidebar'
 import { RoomTutorialOverlay } from './room-tutorial-overlay'
 import { hasSeenRoomTutorial, markRoomTutorialSeen } from './tutorial-memory'
 import { PipelineScene, type TouchTool } from './scene/pipeline-scene'
@@ -43,8 +43,9 @@ export function PipelineRoom() {
   const [structureId, setStructureId] = useState(defaultStructureId)
   const [touchTool, setTouchTool] = useState<TouchTool>('move')
   const [mobilePanel, setMobilePanel] = useState<'game' | 'chat' | null>(null)
-  const changeTouchTool = (tool: TouchTool) => {
-    if (tool !== 'build') clearTunnelPlacement()
+  const [sidebarPage, setSidebarPage] = useState<SidebarPage>('jogo')
+  const changeTouchTool = (tool: 'move' | 'erase') => {
+    clearTunnelPlacement()
     setTouchTool(tool)
     setPlaceEpoch((value) => value + 1)
     setMobilePanel(null)
@@ -314,12 +315,15 @@ export function PipelineRoom() {
             />
           </div>
           <RoomSidebar
+            page={sidebarPage}
+            onPageChange={setSidebarPage}
             frame={live.frame.seed ? live.frame : null}
             rules={rules}
             structureId={structureId}
             onSelectStructure={(id) => {
               selectStructure(id)
               setTouchTool('build')
+              setMobilePanel(null)
             }}
             onRotate={() => {
               clearTunnelPlacement()
@@ -343,16 +347,23 @@ export function PipelineRoom() {
           />
           <div className={styles.mobileRoomControls}>
             <div role="group" aria-label="Ferramentas de toque">
-              {([
-                ['move', 'Mover'],
-                ['build', 'Construir'],
-                ['erase', 'Apagar'],
-              ] as const).map(([tool, label]) => (
-                <button key={tool} type="button" aria-pressed={touchTool === tool}
-                  onClick={() => changeTouchTool(tool)}>
-                  {label}
-                </button>
-              ))}
+              <button type="button" aria-pressed={touchTool === 'move'} onClick={() => changeTouchTool('move')}>
+                Mover
+              </button>
+              <button
+                type="button"
+                aria-pressed={touchTool === 'build'}
+                aria-expanded={mobilePanel === 'game' && sidebarPage === 'jogo'}
+                onClick={() => {
+                  setMobilePanel(mobilePanel === 'game' && sidebarPage === 'jogo' ? null : 'game')
+                  setSidebarPage('jogo')
+                }}
+              >
+                Construir
+              </button>
+              <button type="button" aria-pressed={touchTool === 'erase'} onClick={() => changeTouchTool('erase')}>
+                Apagar
+              </button>
             </div>
             <div role="group" aria-label="Painéis da sala">
               <button type="button" aria-expanded={mobilePanel === 'game'}

@@ -27,7 +27,7 @@ DEV_LAN_HOST=192.168.1.50 make dev
 Open the printed `/jogo/` URL on the phone. The site, CMS and game ports must be reachable. Sign in, open a room and try these controls in portrait and landscape.
 
 1. In **Mover**, drag with one finger. Pan with two fingers or pinch in any mode. A second finger cancels the pending edit.
-2. In **Painel**, choose a structure, use **Girar** if available, then tap **Construir** to return to the map. Drag belts or tap the entrance and exit to place a tunnel.
+2. Tap **Construir** to open the palette, then select a structure to return to the map. To rotate it, reopen **Construir**, tap **Girar**, and close the panel. Drag belts or tap the entrance and exit to place a tunnel.
 3. In **Apagar**, drag over a structure you placed. In **Mover**, hold a structure to see its author or tap a neighboring chunk to see contribution controls.
 4. Toggle **Chat** and **Painel**. The latter includes requirements, participants, decisions and help.
 

@@ -70,8 +70,8 @@ export function GameHelpOverlay({ sandbox, onClose, onOpenTutorial }: Props) {
           <p>
             Use Mover para arrastar o mapa. Aproxime ou afaste dois dedos para mudar o zoom,
             ou arraste os dois juntos para mover o mapa em qualquer modo.
-            Abra Painel para escolher e girar uma estrutura. Toque em Construir para voltar
-            à grade e toque ou arraste conforme a peça. Use Apagar e arraste sobre suas estruturas.
+            Abra Construir e escolha uma estrutura para voltar à grade. Toque ou arraste conforme a peça.
+            Para girar a peça selecionada, abra Construir, toque em Girar e feche o painel. Use Apagar e arraste sobre suas estruturas.
           </p>
           <p>Em Mover, toque num trecho para ver o aporte ou segure uma estrutura para ver a autoria.</p>
         </section>
