@@ -554,6 +554,11 @@ export function PipelineScene({
 
     const syncView = () => {
       const rect = canvas.getBoundingClientRect()
+      const previous = viewSize.current
+      const camera = cameraRef.current
+      if (camera.hasView && rect.width > 0 && rect.height > 0 && previous.width > 0 && previous.height > 0) {
+        camera.pan((rect.width - previous.width) / 2, (rect.height - previous.height) / 2)
+      }
       viewSize.current = { width: rect.width, height: rect.height, left: rect.left, top: rect.top }
       requestPaint()
     }

@@ -2092,7 +2092,7 @@
   display: none;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 900px), (pointer: coarse) {
   .pipelinePlay,
   .pipelinePlay:has(.chatSidebarCollapsed) {
     position: relative;
@@ -2155,7 +2155,7 @@
   .mobileRoomControls button[aria-pressed='true'] {
     font-weight: 700;
   }
-  .gameSidebar :is(.tabs button, .gameHelpButton),
+  .gameSidebar :is(.tabs button, .gameHelpButton, .structureItem, .editModeButton),
   .chatSidebar :is(input, textarea, button) {
     min-height: 44px;
   }
