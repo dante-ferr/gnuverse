@@ -16,6 +16,21 @@ npm run dev        # terminal 2 (site)
 
 Do not start a second `npm run game:dev` while one is running (SQLite: "Já existe uma instância do jogo usando este banco.").
 
+## Play on a phone
+
+Connect the phone and computer to the same network. Replace the example IP with the computer's local IPv4 address:
+
+```bash
+DEV_LAN_HOST=192.168.1.50 make dev
+```
+
+Open the printed `/jogo/` URL on the phone. The site, CMS and game ports must be reachable. Sign in, open a room and try these controls in portrait and landscape.
+
+1. In **Mover**, drag with one finger. Pan with two fingers or pinch in any mode. A second finger cancels the pending edit.
+2. In **Painel**, choose a structure, use **Girar** if available, then tap **Construir** to return to the map. Drag belts or tap the entrance and exit to place a tunnel.
+3. In **Apagar**, drag over a structure you placed. In **Mover**, hold a structure to see its author or tap a neighboring chunk to see contribution controls.
+4. Toggle **Chat** and **Painel**. The latter includes requirements, participants, decisions and help.
+
 ## Accounts
 
 Use the panel account or register through the site auth pages (email, password, unique public nickname). Sign-in accepts email or nickname plus password. Sign-in and registration use dedicated pages — not inline forms in the lobby or room. Test with two sessions (private window) in the same room.

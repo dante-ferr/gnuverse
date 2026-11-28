@@ -1,3 +1,5 @@
+import { isIPv4 } from 'node:net'
+
 export function getDevConfig(
   env: Record<string, string | undefined> = process.env,
 ) {
@@ -17,6 +19,11 @@ export function getDevConfig(
     )
   }
   const gameURL = `http://localhost:${gamePort}`
+  const lanHost = env.DEV_LAN_HOST?.trim()
+  if (lanHost && !isIPv4(lanHost)) {
+    throw new Error('DEV_LAN_HOST deve ser o endereço IPv4 deste computador na rede local.')
+  }
+  const siteURL = lanHost ? 'http://' + lanHost + ':' + sitePort : null
   const allowedOrigins = [
     ...new Set([
       ...(env.GAME_ALLOWED_ORIGINS || '')
@@ -25,7 +32,12 @@ export function getDevConfig(
         .filter(Boolean),
       `http://localhost:${sitePort}`,
       `http://127.0.0.1:${sitePort}`,
+      ...(siteURL ? [siteURL] : []),
     ]),
   ].join(',')
-  return { sitePort, gamePort, gameURL, allowedOrigins }
+  return {
+    sitePort, gamePort, gameURL, allowedOrigins, siteURL,
+    publicGameURL: lanHost ? 'http://' + lanHost + ':' + gamePort : gameURL,
+    publicCmsURL: lanHost ? 'http://' + lanHost + ':' + cmsPort : null,
+  }
 }

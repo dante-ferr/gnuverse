@@ -148,9 +148,11 @@ try {
   )
   start(['run', 'cms:dev'], 'CMS', {
     CMS_ALLOWED_ORIGINS: config.allowedOrigins,
+    ...(config.siteURL ? { GNUVERSE_SITE_URL: config.siteURL } : {}),
   })
   start(['run', 'game:dev'], 'Jogo', {
     GAME_PORT: config.gamePort,
+    ...(config.siteURL ? { GAME_HOST: '0.0.0.0' } : {}),
     GAME_ALLOWED_ORIGINS: config.allowedOrigins,
     CMS_URL: cmsURL,
     CMS_PORT: new URL(cmsURL).port || process.env.CMS_PORT || '3001',
@@ -166,6 +168,7 @@ try {
     ),
   ])
   if (!stopping) {
+    if (config.siteURL) console.log('Abra no celular na mesma rede: ' + config.siteURL + '/jogo/')
     console.log(
       'CMS e jogo prontos. Iniciando o site; Ctrl+C encerra os três servidores.',
     )
@@ -175,9 +178,9 @@ try {
       {
         CMS_CONTENT_MODE: 'live',
         CMS_URL: cmsURL,
-        NEXT_PUBLIC_CMS_URL: cmsURL,
+        NEXT_PUBLIC_CMS_URL: config.publicCmsURL ?? cmsURL,
         NEXT_PUBLIC_CMS_PORT: new URL(cmsURL).port || process.env.CMS_PORT || '3001',
-        NEXT_PUBLIC_GAME_API_URL: config.gameURL,
+        NEXT_PUBLIC_GAME_API_URL: config.publicGameURL,
       },
     )
   }
