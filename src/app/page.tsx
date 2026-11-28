@@ -62,27 +62,23 @@ export default function Home() {
             {pillars.map((pillar) => (
               <li key={pillar.href} className={styles.pillar}>
                 <h3 className={styles.pillarTitle}>
-                  <span className={styles.pillarNumber}>{pillar.number} /</span> {pillar.title}
+                  <span className={styles.pillarNumber}>{pillar.number}</span>
+                  <span className={styles.pillarSlash} aria-hidden="true">
+                    {' / '}
+                  </span>
+                  {pillar.title}
                 </h3>
                 <p className={styles.pillarText}>{pillar.description}</p>
                 <Link className={styles.pillarLink} href={pillar.href}>
-                  {pillar.cta} <span aria-hidden="true">→</span>
+                  <span>{pillar.cta}</span>
+                  <span className={styles.pillarArrow} aria-hidden="true">
+                    →
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
         </section>
-
-        <footer className={styles.footer} id="ponto-de-partida">
-          <p>
-            <Link className={styles.footerLink} href="/sobre/">
-              Pesquisa, autoria e colaboração por 7 participantes.
-            </Link>
-          </p>
-          <p className={styles.course}>
-            MATA68 <span>·</span> 2026.2
-          </p>
-        </footer>
       </div>
     </main>
   )

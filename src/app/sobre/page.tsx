@@ -27,10 +27,9 @@ export default async function AboutPage() {
             Sobre o GNUverse
           </h1>
           <p className="mt-4 text-base leading-relaxed text-[var(--muted)]">
-            O GNUverse é um projeto coletivo desenvolvido por estudantes da
-            disciplina MATA68: Computador, Ética e Sociedade (2026.2) para investigar como o software livre
-            amplia o acesso à tecnologia — combinando jogo cooperativo, blog
-            autoral e quizzes abertos.
+            O GNUverse é um projeto coletivo desenvolvido por estudantes da Universidade Federal da Bahia (UFBA) 
+            na disciplina MATA68: Computador, Ética e Sociedade (2026.2) para investigar 
+            como o software livre amplia o acesso à tecnologia — combinando jogo cooperativo, blog autoral e quizzes abertos.
           </p>
         </div>
         {mode === 'demo' && (

@@ -5,10 +5,10 @@ import styles from './star-chart.module.css'
 
 /**
  * Home hero with an interactive celestial chart of free-software milestones.
- * Visuals (deep starfield, concentric celestial arcs, constellation lines,
- * dots, rings, labels) live in a decorative SVG; occasional shooting stars
- * animate in an isolated overlay; keyboard and pointer interaction uses native
- * HTML buttons overlaid on each star's percentage coordinates.
+ * Desktop (> 900px): constellation and hotspots overlay the right half of the
+ * hero with a floating tooltip anchored to the active star.
+ * Mobile (<= 900px): copy stacks cleanly above a dedicated constellation stage
+ * with remapped full-width coordinates and an inline detail card below it.
  */
 
 type Star = {
@@ -198,14 +198,27 @@ const FIRST_SHOOT_MAX_MS = 3500
 const SHOOT_INTERVAL_MIN_MS = 4000
 const SHOOT_INTERVAL_MAX_MS = 10000
 
-/** Nodes right of this x (%) open the tooltip towards the left. */
+/** Nodes right of this x (%) open the desktop tooltip towards the left. */
 const ALIGN_END_FROM_X = 66
-/** Nodes below this y (%) open the tooltip upwards. */
+/** Nodes below this y (%) open the desktop tooltip upwards. */
 const OPEN_ABOVE_FROM_Y = 55
 
 const byId = new Map(stars.map((star) => [star.id, star]))
 const pct = (value: number) => `${value}%`
 const TOOLTIP_ID = 'star-chart-tooltip'
+const MOBILE_DETAIL_ID = 'star-chart-detail'
+
+/** Spread desktop right-half x coordinates (54..95) evenly across 10..90 on mobile,
+ * with small nudges so Git 2005 and Firefox 2004 never collide. */
+function starCoords(star: Star, compact: boolean): { x: number; y: number } {
+  if (!compact) return { x: star.x, y: star.y }
+  if (star.id === 'git') return { x: 48, y: 61 }
+  if (star.id === 'firefox') return { x: 89, y: 65 }
+  return {
+    x: Math.round(((star.x - 50) / 48) * 80 + 10),
+    y: star.y,
+  }
+}
 
 function randomBetween(min: number, max: number): number {
   return min + Math.random() * (max - min)
@@ -214,6 +227,24 @@ function randomBetween(min: number, max: number): number {
 export function StarChart({ children }: { children: ReactNode }) {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [shootingStars, setShootingStars] = useState<ShootingStar[]>([])
+  const [isCompact, setIsCompact] = useState(false)
+  const [isTouch, setIsTouch] = useState(false)
+
+  useEffect(() => {
+    const compactQuery = window.matchMedia('(max-width: 900px)')
+    const touchQuery = window.matchMedia('(hover: none), (pointer: coarse)')
+    const syncViewport = () => {
+      setIsCompact(compactQuery.matches)
+      setIsTouch(touchQuery.matches)
+    }
+    syncViewport()
+    compactQuery.addEventListener('change', syncViewport)
+    touchQuery.addEventListener('change', syncViewport)
+    return () => {
+      compactQuery.removeEventListener('change', syncViewport)
+      touchQuery.removeEventListener('change', syncViewport)
+    }
+  }, [])
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -268,6 +299,8 @@ export function StarChart({ children }: { children: ReactNode }) {
   const connected = new Set(
     links.filter(([a, b]) => a === activeId || b === activeId).flat(),
   )
+  const tapMode = isCompact || isTouch
+  const arcCenterX = isCompact ? '52%' : '76%'
 
   const tooltipClass = active
     ? [
@@ -310,77 +343,6 @@ export function StarChart({ children }: { children: ReactNode }) {
         ))}
       </div>
 
-      <svg className={styles.sky} width="100%" height="100%" aria-hidden="true" focusable="false">
-        <g className={styles.arcs}>
-          {arcs.map((arc) => (
-            <circle
-              key={arc.r}
-              cx="76%"
-              cy="50%"
-              r={arc.r}
-              pathLength={360}
-              strokeDasharray={arc.dash}
-              strokeDashoffset={arc.offset}
-              style={{ opacity: arc.opacity }}
-            />
-          ))}
-        </g>
-        <g className={styles.links}>
-          {links.map(([from, to]) => {
-            const a = byId.get(from)!
-            const b = byId.get(to)!
-            const lit = from === activeId || to === activeId
-            return (
-              <line
-                key={`${from}-${to}`}
-                className={lit ? styles.linkActive : undefined}
-                x1={pct(a.x)}
-                y1={pct(a.y)}
-                x2={pct(b.x)}
-                y2={pct(b.y)}
-              />
-            )
-          })}
-        </g>
-        <g>
-          {stars.map((star) => {
-            const isActive = star.id === activeId
-            const isNeighbor = !isActive && connected.has(star.id)
-            const stateClass = isActive
-              ? styles.nodeActive
-              : isNeighbor
-                ? styles.nodeNeighbor
-                : ''
-            return (
-              <g
-                key={star.id}
-                className={`${styles.node} ${star.core ? styles.core : ''} ${stateClass}`}
-              >
-                {star.core && (
-                  <circle className={styles.ring} cx={pct(star.x)} cy={pct(star.y)} r={7} />
-                )}
-                <circle
-                  className={styles.dot}
-                  cx={pct(star.x)}
-                  cy={pct(star.y)}
-                  r={star.core ? 2.5 : 1.5}
-                />
-                <text
-                  className={styles.label}
-                  x={pct(star.x)}
-                  y={pct(star.y)}
-                  dx={star.flip ? -12 : 12}
-                  dy={4}
-                  textAnchor={star.flip ? 'end' : 'start'}
-                >
-                  {star.label} <tspan className={styles.year}>{star.year}</tspan>
-                </text>
-              </g>
-            )
-          })}
-        </g>
-      </svg>
-
       {shootingStars.length > 0 && (
         <div className={styles.shootingLayer} aria-hidden="true">
           {shootingStars.map((star) => (
@@ -407,42 +369,144 @@ export function StarChart({ children }: { children: ReactNode }) {
 
       <div className={styles.inner}>
         <div className={styles.copy}>{children}</div>
-        <p className={styles.hint} aria-hidden={active ? true : undefined}>
-          Passe o mouse ou use Tab nos astros para explorar
+        <p className={styles.desktopHint} aria-hidden={active ? true : undefined}>
+          {isTouch
+            ? 'Toque nos astros para explorar'
+            : 'Passe o mouse ou use Tab nos astros para explorar'}
         </p>
       </div>
 
-      <div
-        className={styles.hotspots}
-        role="group"
-        aria-label="Marcos do software livre na carta celeste"
-      >
-        {stars.map((star) => {
-          const isActive = star.id === activeId
-          return (
-            <button
-              key={star.id}
-              type="button"
-              className={styles.hotspot}
-              style={{ left: pct(star.x), top: pct(star.y) }}
-              aria-label={`${star.label}, ${star.year}`}
-              aria-describedby={isActive ? TOOLTIP_ID : undefined}
-              onMouseEnter={() => setActiveId(star.id)}
-              onMouseLeave={() => setActiveId((prev) => (prev === star.id ? null : prev))}
-              onFocus={() => setActiveId(star.id)}
-              onBlur={() => setActiveId((prev) => (prev === star.id ? null : prev))}
-              onClick={() => setActiveId(star.id)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  setActiveId(null)
+      <div className={styles.constellationStage}>
+        <svg className={styles.sky} width="100%" height="100%" aria-hidden="true" focusable="false">
+          <g className={styles.arcs}>
+            {arcs.map((arc) => (
+              <circle
+                key={arc.r}
+                cx={arcCenterX}
+                cy="50%"
+                r={arc.r}
+                pathLength={360}
+                strokeDasharray={arc.dash}
+                strokeDashoffset={arc.offset}
+                style={{ opacity: arc.opacity }}
+              />
+            ))}
+          </g>
+          <g className={styles.links}>
+            {links.map(([from, to]) => {
+              const a = starCoords(byId.get(from)!, isCompact)
+              const b = starCoords(byId.get(to)!, isCompact)
+              const lit = from === activeId || to === activeId
+              return (
+                <line
+                  key={`${from}-${to}`}
+                  className={lit ? styles.linkActive : undefined}
+                  x1={pct(a.x)}
+                  y1={pct(a.y)}
+                  x2={pct(b.x)}
+                  y2={pct(b.y)}
+                />
+              )
+            })}
+          </g>
+          <g>
+            {stars.map((star) => {
+              const isActive = star.id === activeId
+              const isNeighbor = !isActive && connected.has(star.id)
+              const stateClass = isActive
+                ? styles.nodeActive
+                : isNeighbor
+                  ? styles.nodeNeighbor
+                  : ''
+              const pos = starCoords(star, isCompact)
+              const flipLabel = isCompact
+                ? pos.x > 62 || star.id === 'git'
+                : Boolean(star.flip)
+              return (
+                <g
+                  key={star.id}
+                  className={`${styles.node} ${star.core ? styles.core : ''} ${stateClass}`}
+                >
+                  {star.core && (
+                    <circle className={styles.ring} cx={pct(pos.x)} cy={pct(pos.y)} r={7} />
+                  )}
+                  <circle
+                    className={styles.dot}
+                    cx={pct(pos.x)}
+                    cy={pct(pos.y)}
+                    r={star.core ? 2.5 : 1.5}
+                  />
+                  <text
+                    className={styles.label}
+                    x={pct(pos.x)}
+                    y={pct(pos.y)}
+                    dx={flipLabel ? -12 : 12}
+                    dy={4}
+                    textAnchor={flipLabel ? 'end' : 'start'}
+                  >
+                    {star.label} <tspan className={styles.year}>{star.year}</tspan>
+                  </text>
+                </g>
+              )
+            })}
+          </g>
+        </svg>
+
+        <div
+          className={styles.hotspots}
+          role="group"
+          aria-label="Marcos do software livre na carta celeste"
+        >
+          {stars.map((star) => {
+            const isActive = star.id === activeId
+            const pos = starCoords(star, isCompact)
+            return (
+              <button
+                key={star.id}
+                type="button"
+                className={styles.hotspot}
+                style={{ left: pct(pos.x), top: pct(pos.y) }}
+                aria-label={`${star.label}, ${star.year}`}
+                aria-pressed={tapMode ? isActive : undefined}
+                aria-describedby={
+                  isActive ? (isCompact ? MOBILE_DETAIL_ID : TOOLTIP_ID) : undefined
                 }
-              }}
-            />
-          )
-        })}
+                onMouseEnter={() => {
+                  if (!tapMode) setActiveId(star.id)
+                }}
+                onMouseLeave={() => {
+                  if (!tapMode) {
+                    setActiveId((prev) => (prev === star.id ? null : prev))
+                  }
+                }}
+                onFocus={() => {
+                  if (!tapMode) setActiveId(star.id)
+                }}
+                onBlur={() => {
+                  if (!tapMode) {
+                    setActiveId((prev) => (prev === star.id ? null : prev))
+                  }
+                }}
+                onClick={() => {
+                  if (tapMode) {
+                    setActiveId((prev) => (prev === star.id ? null : star.id))
+                  } else {
+                    setActiveId(star.id)
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    setActiveId(null)
+                  }
+                }}
+              />
+            )
+          })}
+        </div>
       </div>
 
-      {active && (
+      {/* Desktop floating tooltip */}
+      {active && !isCompact && (
         <div
           id={TOOLTIP_ID}
           role="tooltip"
@@ -456,6 +520,27 @@ export function StarChart({ children }: { children: ReactNode }) {
           <p className={styles.tooltipText}>{active.blurb}</p>
         </div>
       )}
+
+      {/* Mobile inline detail card in normal flow below the constellation */}
+      <div className={styles.mobileDetailWrap}>
+        <div
+          id={MOBILE_DETAIL_ID}
+          className={styles.mobileDetail}
+          aria-live="polite"
+        >
+          {active ? (
+            <>
+              <p className={styles.tooltipHead}>
+                <strong>{active.label}</strong>
+                <span className={styles.tooltipYear}>{active.year}</span>
+              </p>
+              <p className={styles.tooltipText}>{active.blurb}</p>
+            </>
+          ) : (
+            <p className={styles.mobileHint}>Toque nos astros para explorar</p>
+          )}
+        </div>
+      </div>
     </section>
   )
 }

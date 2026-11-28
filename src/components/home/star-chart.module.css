@@ -27,7 +27,14 @@
     );
 }
 
-/* Layers: sky SVG (0) < shooting stars (1) < hero content (2) < star buttons (3) < tooltip (4). */
+/* Constellation stage: overlays the hero on desktop, flows below copy on mobile. */
+.constellationStage {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
 .sky {
   position: absolute;
   inset: 0;
@@ -238,7 +245,7 @@
   pointer-events: auto;
 }
 
-.hint {
+.desktopHint {
   grid-column: 2;
   grid-row: 2;
   align-self: end;
@@ -250,7 +257,7 @@
   transition: opacity 160ms ease;
 }
 
-.hasActive .hint {
+.hasActive .desktopHint {
   opacity: 0;
 }
 
@@ -258,7 +265,7 @@
 .hotspots {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 1;
   pointer-events: none;
 }
 
@@ -280,7 +287,7 @@
   outline-offset: 2px;
 }
 
-/* Tooltip anchored to the active node; side classes flip its placement. */
+/* Desktop tooltip anchored to the active node; side classes flip its placement. */
 .tooltip {
   --gap-x: 12px;
   --gap-y: 18px;
@@ -343,6 +350,30 @@
   line-height: 1.5;
 }
 
+/* Mobile inline detail area: hidden on desktop, shown below the stage on <= 900px. */
+.mobileDetailWrap {
+  display: none;
+}
+
+.mobileDetail {
+  min-height: 4.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: var(--surface);
+}
+
+.mobileHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
 @keyframes twinkle {
   0%,
   100% {
@@ -382,8 +413,8 @@
   }
 }
 
-/* Medium widths: hide static constellation labels so the headline stays clear. */
-@media (max-width: 1100px) {
+/* Medium desktop widths: hide static constellation labels so the headline stays clear. */
+@media (max-width: 1100px) and (min-width: 901px) {
   .label {
     display: none;
   }
@@ -393,35 +424,81 @@
   }
 }
 
-@media (max-width: 800px) {
+/* Mobile / tablet stacked flow: copy -> dedicated constellation stage -> inline card. */
+@media (max-width: 900px) {
   .hero {
-    min-height: 640px;
+    flex-direction: column;
+    min-height: auto;
+    background:
+      radial-gradient(
+        ellipse 82% 48% at 50% 68%,
+        color-mix(in srgb, var(--accent) 11%, transparent) 0%,
+        color-mix(in srgb, #1a5b6e 6%, transparent) 44%,
+        transparent 76%
+      ),
+      radial-gradient(
+        ellipse 54% 38% at 15% 10%,
+        color-mix(in srgb, var(--accent) 4%, transparent) 0%,
+        transparent 70%
+      );
+  }
+
+  .starfield {
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .inner {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
-    row-gap: 1.5rem;
+    flex: none;
+    display: block;
+    padding: 2.5rem clamp(1rem, 5vw, 2.5rem) 1.5rem;
+    pointer-events: auto;
   }
 
   .copy {
-    grid-row: 1;
+    pointer-events: auto;
   }
 
-  .hint {
-    grid-column: 1;
-    white-space: normal;
+  .desktopHint {
+    display: none;
+  }
+
+  .constellationStage {
+    position: relative;
+    inset: auto;
+    z-index: 2;
+    width: 100%;
+    height: 320px;
+    margin-top: 0.25rem;
+    overflow: hidden;
+    pointer-events: auto;
+  }
+
+  .hotspot {
+    width: 44px;
+    height: 44px;
+  }
+
+  .tooltip {
+    display: none;
+  }
+
+  .mobileDetailWrap {
+    position: relative;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    padding: 0.5rem clamp(1rem, 5vw, 2.5rem) 2rem;
   }
 }
 
-/* Narrow screens: span the tooltip across the hero instead of anchoring by x. */
-@media (max-width: 640px) {
-  .tooltip {
-    left: 1rem;
-    right: 1rem;
-    width: auto;
-    max-width: none;
-    --tx: 0px;
+@media (max-width: 480px) {
+  .constellationStage {
+    height: 290px;
+  }
+
+  .label {
+    font-size: 10px;
   }
 }
 
@@ -442,7 +519,7 @@
   .dot,
   .ring,
   .label,
-  .hint {
+  .desktopHint {
     transition: none;
   }
 }

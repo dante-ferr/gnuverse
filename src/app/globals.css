@@ -36,6 +36,9 @@ html {
 }
 body {
   margin: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
   background: var(--background);
   color: var(--ink);
   font-family: var(--body-font);
@@ -47,6 +50,8 @@ body > header {
 body > main {
   position: relative;
   z-index: 1;
+  flex: 1 0 auto;
+  width: 100%;
 }
 h1,
 h2,

@@ -15,7 +15,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const session = useGameSession()
   const feedback = useActionFeedback()
   const router = useRouter()
-  const [returnTo, setReturnTo] = useState('/jogo/')
+  const [returnTo, setReturnTo] = useState('/')
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
@@ -28,42 +28,31 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           ? 'Entre na sua conta para criar quizzes. Depois do login, você voltará aos quizzes.'
           : next?.startsWith('/blog')
             ? 'Entre na sua conta para contribuir com um artigo. Depois do login, você voltará ao blog.'
-            : 'Entre na sua conta para criar ou entrar em uma sala. Depois do login, você voltará ao jogo.',
+            : next?.startsWith('/jogo')
+              ? 'Entre na sua conta para criar ou entrar em uma sala. Depois do login, você voltará ao jogo.'
+              : 'Entre na sua conta para continuar.',
       )
     }
     if (!next) return
+    const trimmed = next.trim()
+    // Allow only relative internal paths starting with `/` (reject `//`, `/\`, and external URLs).
+    if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+      return
+    }
     try {
-      const destination = new URL(next, window.location.origin)
-      if (
-        destination.origin === window.location.origin &&
-        (destination.pathname === '/jogo' ||
-          destination.pathname.startsWith('/jogo/') ||
-          destination.pathname === '/blog' ||
-          destination.pathname.startsWith('/blog/') ||
-          destination.pathname === '/artigos' ||
-          destination.pathname.startsWith('/artigos/') ||
-          destination.pathname === '/quizzes' ||
-          destination.pathname.startsWith('/quizzes/') ||
-          destination.pathname === '/perfil' ||
-          destination.pathname.startsWith('/perfil/') ||
-          destination.pathname === '/sobre' ||
-          destination.pathname.startsWith('/sobre/'))
-      ) {
+      const destination = new URL(trimmed, window.location.origin)
+      if (destination.origin === window.location.origin) {
         setReturnTo(destination.pathname + destination.search + destination.hash)
       }
     } catch {
-      // Invalid return addresses fall back to the game dashboard.
+      // Invalid return addresses fall back to the home page.
     }
   }, [])
 
   const authenticate = (form: HTMLFormElement) =>
     feedback.run(async () => {
       const useCmsDirect =
-        returnTo.startsWith('/blog') ||
-        returnTo.startsWith('/artigos') ||
-        returnTo.startsWith('/quizzes') ||
-        returnTo.startsWith('/perfil') ||
-        !resolveGameApiUrl()
+        !returnTo.startsWith('/jogo') || !resolveGameApiUrl()
       if (useCmsDirect) {
         const cmsUrl = resolveCmsBaseUrl()
         if (!cmsUrl) {

@@ -117,13 +117,19 @@ export function AuthPanel({
         <p>O apelido é público. O e-mail fica privado.</p>
       </details>
       <Link className={styles.quiet} href={returnTo}>
-        {returnTo.startsWith('/blog') || returnTo.startsWith('/artigos')
-          ? 'Voltar ao blog'
-          : returnTo.startsWith('/perfil')
-            ? 'Voltar ao perfil'
-            : returnTo.startsWith('/sobre')
-              ? 'Voltar à página Sobre'
-              : 'Voltar ao jogo'}
+        {returnTo === '/'
+          ? 'Voltar ao início'
+          : returnTo.startsWith('/blog') || returnTo.startsWith('/artigos')
+            ? 'Voltar ao blog'
+            : returnTo.startsWith('/quizzes')
+              ? 'Voltar aos quizzes'
+              : returnTo.startsWith('/jogo')
+                ? 'Voltar ao jogo'
+                : returnTo.startsWith('/perfil')
+                  ? 'Voltar ao perfil'
+                  : returnTo.startsWith('/sobre')
+                    ? 'Voltar à página Sobre'
+                    : 'Voltar'}
       </Link>
     </section>
   )
