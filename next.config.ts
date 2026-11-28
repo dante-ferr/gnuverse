@@ -4,7 +4,7 @@ import type { NextConfig } from "next";
 const lanHost = process.env.DEV_LAN_HOST?.trim() ?? ''
 
 const nextConfig: NextConfig = {
-  ...(isIPv4(lanHost) ? { allowedDevOrigins: [lanHost] } : {}),
+  ...(isIPv4(lanHost) ? { allowedDevOrigins: [lanHost], devIndicators: false } : {}),
   output: "export",
   trailingSlash: true,
   images: { unoptimized: true },

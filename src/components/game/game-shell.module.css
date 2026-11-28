@@ -2100,7 +2100,7 @@
     grid-template-rows: minmax(0, 1fr) auto;
   }
   .pipelinePlay > .sceneViewport {
-    grid-row: 1;
+    grid-area: 1 / 1;
   }
   .pipelinePlay > :is(.gameSidebar, .chatSidebar) {
     display: none;
