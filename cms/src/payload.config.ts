@@ -97,7 +97,15 @@ export default buildConfig({
     LinkFeature({ enabledCollections: [] }),
   ] }),
   db: postgres
-    ? postgresAdapter({ pool: { connectionString: required('DATABASE_URL') }, push: false, migrationDir: path.resolve(dirname, 'migrations') })
+    ? postgresAdapter({
+      pool: {
+        connectionString: required('DATABASE_URL'),
+        max: 3,
+        idleTimeoutMillis: 10_000,
+      },
+      push: false,
+      migrationDir: path.resolve(dirname, 'migrations'),
+    })
     : sqliteAdapter({ client: { url: process.env.DATABASE_URL || 'file:./data/gnuverse.db' } }),
   plugins: s3 ? [s3Storage({
     collections: { media: true },
