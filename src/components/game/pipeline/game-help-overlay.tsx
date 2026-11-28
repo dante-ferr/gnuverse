@@ -66,6 +66,17 @@ export function GameHelpOverlay({ sandbox, onClose, onOpenTutorial }: Props) {
         </section>
 
         <section className={styles.section}>
+          <h3>No celular</h3>
+          <p>
+            Use Mover para arrastar o mapa. Aproxime ou afaste dois dedos para mudar o zoom,
+            ou arraste os dois juntos para mover o mapa em qualquer modo.
+            Abra Painel para escolher e girar uma estrutura. Toque em Construir para voltar
+            à grade e toque ou arraste conforme a peça. Use Apagar e arraste sobre suas estruturas.
+          </p>
+          <p>Em Mover, toque num trecho para ver o aporte ou segure uma estrutura para ver a autoria.</p>
+        </section>
+
+        <section className={styles.section}>
           <h3>Câmera</h3>
           <ul className={styles.list} aria-label="Controles da câmera">
             <li>

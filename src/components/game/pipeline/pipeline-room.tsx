@@ -18,7 +18,7 @@ import { RoomChatSidebar } from './room-chat-sidebar'
 import { RoomSidebar } from './room-sidebar'
 import { RoomTutorialOverlay } from './room-tutorial-overlay'
 import { hasSeenRoomTutorial, markRoomTutorialSeen } from './tutorial-memory'
-import { PipelineScene } from './scene/pipeline-scene'
+import { PipelineScene, type TouchTool } from './scene/pipeline-scene'
 import {
   defaultStructureId,
   getStructure,
@@ -41,6 +41,14 @@ export function PipelineRoom() {
   const router = useRouter()
   const [loginHref, setLoginHref] = useState('/login/')
   const [structureId, setStructureId] = useState(defaultStructureId)
+  const [touchTool, setTouchTool] = useState<TouchTool>('move')
+  const [mobilePanel, setMobilePanel] = useState<'game' | 'chat' | null>(null)
+  const changeTouchTool = (tool: TouchTool) => {
+    if (tool !== 'build') clearTunnelPlacement()
+    setTouchTool(tool)
+    setPlaceEpoch((value) => value + 1)
+    setMobilePanel(null)
+  }
   const [placeEpoch, setPlaceEpoch] = useState(0)
   const selectStructure = (id: string) => {
     clearTunnelPlacement()
@@ -271,7 +279,7 @@ export function PipelineRoom() {
       )}
       {tutorialOpen ? <RoomTutorialOverlay rules={rules} onClose={closeTutorial} /> : null}
       {lobby.roomId ? (
-        <div className={styles.pipelinePlay}>
+        <div className={styles.pipelinePlay} data-mobile-panel={mobilePanel ?? 'none'}>
           <RoomChatSidebar
             messages={live.chat}
             user={session.user}
@@ -300,6 +308,7 @@ export function PipelineRoom() {
               onContributeCore={contributeCore}
               onPlace={place}
               onRemove={remove}
+              touchTool={touchTool}
               placeEpoch={placeEpoch}
               onSelectStructure={selectStructure}
             />
@@ -308,7 +317,10 @@ export function PipelineRoom() {
             frame={live.frame.seed ? live.frame : null}
             rules={rules}
             structureId={structureId}
-            onSelectStructure={selectStructure}
+            onSelectStructure={(id) => {
+              selectStructure(id)
+              setTouchTool('build')
+            }}
             onRotate={() => {
               clearTunnelPlacement()
               getStructure(structureId)?.rotate?.()
@@ -329,6 +341,30 @@ export function PipelineRoom() {
             onError={feedback.setError}
             onOpenTutorial={() => setTutorialOpen(true)}
           />
+          <div className={styles.mobileRoomControls}>
+            <div role="group" aria-label="Ferramentas de toque">
+              {([
+                ['move', 'Mover'],
+                ['build', 'Construir'],
+                ['erase', 'Apagar'],
+              ] as const).map(([tool, label]) => (
+                <button key={tool} type="button" aria-pressed={touchTool === tool}
+                  onClick={() => changeTouchTool(tool)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div role="group" aria-label="Painéis da sala">
+              <button type="button" aria-expanded={mobilePanel === 'game'}
+                onClick={() => setMobilePanel(mobilePanel === 'game' ? null : 'game')}>
+                Painel
+              </button>
+              <button type="button" aria-expanded={mobilePanel === 'chat'}
+                onClick={() => setMobilePanel(mobilePanel === 'chat' ? null : 'chat')}>
+                Chat
+              </button>
+            </div>
+          </div>
         </div>
       ) : (
         <p className={styles.message} role="status">
