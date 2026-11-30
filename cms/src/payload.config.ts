@@ -116,6 +116,7 @@ export default buildConfig({
     },
   })] : [],
   sharp,
-  upload: { limits: { fileSize: 5 * 1024 * 1024 } },
+  // Keep under Vercel's 4.5 MB serverless request body cap (accounting for multipart overhead).
+  upload: { limits: { fileSize: 4 * 1024 * 1024 } },
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
 })

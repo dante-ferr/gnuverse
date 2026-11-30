@@ -3,6 +3,39 @@ import { categoryNames, type ArticleReference } from './article-meta.ts'
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
+// Keep below Vercel's 4.5 MB serverless body limit including multipart overhead.
+export const MAX_MEDIA_UPLOAD_BYTES = 4 * 1024 * 1024
+
+export const ALLOWED_MEDIA_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const
+
+export function validateMediaUploadFile(file: {
+  size: number
+  type?: string
+}): { ok: true } | { ok: false; error: string } {
+  const mime = (file.type ?? '').trim().toLowerCase()
+  if (
+    mime &&
+    !(ALLOWED_MEDIA_MIME_TYPES as readonly string[]).includes(mime)
+  ) {
+    return {
+      ok: false,
+      error: 'Formato de imagem não suportado. Use JPEG, PNG ou WebP.',
+    }
+  }
+  if (file.size > MAX_MEDIA_UPLOAD_BYTES) {
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1).replace('.', ',')
+    return {
+      ok: false,
+      error: `A imagem selecionada tem ${sizeMb} MB e ultrapassa o limite de 4 MB. Comprima ou escolha uma imagem menor.`,
+    }
+  }
+  return { ok: true }
+}
+
 export type ReviewStatus =
   | 'draft'
   | 'in_review'

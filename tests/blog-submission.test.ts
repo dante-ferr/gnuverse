@@ -6,9 +6,11 @@ import {
   extractCmsErrorMessage,
   formatHashtagsInput,
   lexicalToPlainText,
+  MAX_MEDIA_UPLOAD_BYTES,
   parseHashtagsInput,
   plainTextToLexical,
   slugifyTitle,
+  validateMediaUploadFile,
   validateSubmissionInput,
 } from '../src/lib/blog-submission.ts'
 import {
@@ -263,4 +265,33 @@ test('blog-explorer filtra por busca, ordena por data e pagina', () => {
 
   assert.equal(getBlogPageHref(1), '/blog/')
   assert.equal(getBlogPageHref(2), '/blog/pagina/2/')
+})
+
+test('validateMediaUploadFile valida formato e limite de 4 MB', () => {
+  assert.deepEqual(
+    validateMediaUploadFile({ size: 512 * 1024, type: 'image/png' }),
+    { ok: true },
+  )
+  assert.deepEqual(
+    validateMediaUploadFile({ size: MAX_MEDIA_UPLOAD_BYTES, type: 'image/jpeg' }),
+    { ok: true },
+  )
+
+  const tooLarge = validateMediaUploadFile({
+    size: MAX_MEDIA_UPLOAD_BYTES + 512 * 1024,
+    type: 'image/webp',
+  })
+  assert.equal(tooLarge.ok, false)
+  if (!tooLarge.ok) {
+    assert.match(tooLarge.error, /4 MB/)
+  }
+
+  const wrongType = validateMediaUploadFile({
+    size: 100_000,
+    type: 'image/gif',
+  })
+  assert.equal(wrongType.ok, false)
+  if (!wrongType.ok) {
+    assert.match(wrongType.error, /JPEG, PNG ou WebP/)
+  }
 })

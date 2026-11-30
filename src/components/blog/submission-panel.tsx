@@ -20,6 +20,7 @@ import {
   slugifyTitle,
   type SubmissionArticle,
   type SubmissionMedia,
+  validateMediaUploadFile,
   validateSubmissionInput,
 } from '@/lib/blog-submission'
 
@@ -152,16 +153,31 @@ async function uploadMediaFile(
   alt: string,
   credit: string,
 ): Promise<SubmissionMedia> {
+  const checked = validateMediaUploadFile(file)
+  if (!checked.ok) {
+    throw new Error(checked.error)
+  }
+
   const formData = new FormData()
   formData.append('file', file)
   formData.append('_payload', JSON.stringify({ alt, credit }))
 
-  const response = await fetch(`${cmsUrl}/api/media`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: formData,
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  })
+  let response: Response
+  try {
+    response = await fetch(`${cmsUrl}/api/media`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+  } catch (cause) {
+    if (cause instanceof TypeError) {
+      throw new Error(
+        'Não foi possível enviar a imagem ao servidor. Verifique se o arquivo tem até 4 MB e tente novamente.',
+      )
+    }
+    throw cause
+  }
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     throw new Error(extractCmsErrorMessage(data, response.status))
@@ -548,6 +564,13 @@ export function SubmissionPanel({
   function handleCoverFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null
     if (!file) return
+    const checked = validateMediaUploadFile(file)
+    if (!checked.ok) {
+      event.target.value = ''
+      setSubmitError(checked.error)
+      return
+    }
+    setSubmitError('')
     setCoverFile(file)
     setCoverMedia(null)
     setCoverRemoved(false)
@@ -635,6 +658,13 @@ export function SubmissionPanel({
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || !session || !cmsUrl) return
+
+    const checked = validateMediaUploadFile(file)
+    if (!checked.ok) {
+      setSubmitError(checked.error)
+      return
+    }
+    setSubmitError('')
 
     const suggestedAlt = file.name
       .replace(/\.[^.]+$/, '')
@@ -1081,7 +1111,7 @@ export function SubmissionPanel({
                     )}
                   </div>
                   <p className="mt-1 text-xs text-[var(--muted)]">
-                    Formatos aceitos: JPEG, PNG ou WebP (até 5 MB).
+                    Formatos aceitos: JPEG, PNG ou WebP (até 4 MB).
                   </p>
                   <div className="mt-2.5 flex flex-wrap items-center gap-3">
                     <label
