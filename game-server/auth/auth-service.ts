@@ -101,11 +101,11 @@ export class AuthService {
     delete user.password
     return user
   }
-  checkRateLimit(key: string) {
+  checkRateLimit(key: string, maxAttempts = 15) {
     const recent = (this.attempts.get(key) ?? []).filter(
       (time) => time > this.now() - 60000,
     )
-    if (recent.length >= 15) fail(429, 'Muitas tentativas. Aguarde um minuto.')
+    if (recent.length >= maxAttempts) fail(429, 'Muitas tentativas. Aguarde um minuto.')
     if (recent.length > 0) this.attempts.set(key, recent)
     else this.attempts.delete(key)
   }
@@ -120,8 +120,8 @@ export class AuthService {
     recent.push(this.now())
     this.attempts.set(key, recent)
   }
-  rateLimit(key: string) {
-    this.checkRateLimit(key)
+  rateLimit(key: string, maxAttempts = 15) {
+    this.checkRateLimit(key, maxAttempts)
     this.recordRateLimitAttempt(key)
   }
   async login(body: Record<string, unknown>, register: boolean) {

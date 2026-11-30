@@ -1,5 +1,9 @@
 const WINDOW_MS = 60_000
-const MAX_ATTEMPTS = 10
+
+function defaultMaxAttempts(): number {
+  const parsed = Number(process.env.CMS_REGISTER_RATE_LIMIT_MAX)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 60
+}
 
 /** In-process limiter for public signup. Enough for a single CMS instance. */
 const attempts = new Map<string, number[]>()
@@ -16,7 +20,7 @@ export function consumeRegistrationAttempt(
   limits: { windowMs?: number; maxAttempts?: number } = {},
 ): { ok: true } | { ok: false; retryAfterSeconds: number } {
   const windowMs = limits.windowMs ?? WINDOW_MS
-  const maxAttempts = limits.maxAttempts ?? MAX_ATTEMPTS
+  const maxAttempts = limits.maxAttempts ?? defaultMaxAttempts()
   const recent = (attempts.get(key) ?? []).filter((time) => time > now - windowMs)
   if (recent.length >= maxAttempts) {
     attempts.set(key, recent)

@@ -135,7 +135,9 @@ export class HttpApplication {
         const isRegister = path[1] === 'register'
         const limitKey = `${path[1]}:${ip}`
         if (isRegister) {
-          auth.rateLimit(limitKey)
+          const parsedMax = Number(process.env.GAME_REGISTER_RATE_LIMIT_MAX)
+          const registerMax = Number.isInteger(parsedMax) && parsedMax > 0 ? parsedMax : 60
+          auth.rateLimit(limitKey, registerMax)
           const result = await auth.login(body, true)
           return json(res, 201, result)
         }
