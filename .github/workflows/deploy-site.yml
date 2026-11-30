@@ -32,10 +32,10 @@ jobs:
       - name: Build static site
         env:
           CMS_CONTENT_MODE: live
-          # Public CMS URL on Vercel (not a secret); game API URL comes from repo variable when hosted.
+          # Public CMS and game API URLs (not secrets); repo variable still overrides game API URL.
           CMS_URL: https://gnuverse-cms.vercel.app
           NEXT_PUBLIC_CMS_URL: https://gnuverse-cms.vercel.app
-          NEXT_PUBLIC_GAME_API_URL: ${{ vars.NEXT_PUBLIC_GAME_API_URL }}
+          NEXT_PUBLIC_GAME_API_URL: ${{ vars.NEXT_PUBLIC_GAME_API_URL || 'https://gnuverse-production.up.railway.app' }}
         run: |
           if [ -n "$CMS_URL" ]; then
             npm run build
