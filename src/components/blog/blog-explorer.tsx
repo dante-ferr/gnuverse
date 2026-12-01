@@ -167,7 +167,7 @@ export function BlogExplorer({
     viewMode === 'grid' &&
     !query.trim() &&
     pagination.currentPage === 1 &&
-    pagination.items.length > 0
+    pagination.items[0]?.featured === true
 
   const featuredArticle = showFeatured ? pagination.items[0] : null
   const remainingArticles = showFeatured
