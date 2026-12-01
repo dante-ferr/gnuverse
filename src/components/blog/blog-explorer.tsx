@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { BLOG_PAGE_SIZE, type Article } from '@/lib/article-meta'
 import {
   filterAndSortArticles,
+  promoteFeatured,
   formatArticleDate,
   getBlogPageHref,
   hasActiveExplorerFilters,
@@ -149,9 +150,17 @@ export function BlogExplorer({
   const useStaticLinks = Boolean(basePath) && !isFiltered
   const requestedPage = useStaticLinks ? currentPage : clientPage
 
+  const orderedArticles = useMemo(
+    () =>
+      viewMode === 'grid' && !query.trim()
+        ? promoteFeatured(filteredArticles)
+        : filteredArticles,
+    [filteredArticles, viewMode, query],
+  )
+
   const pagination = useMemo(
-    () => paginateArticles(filteredArticles, requestedPage, BLOG_PAGE_SIZE),
-    [filteredArticles, requestedPage],
+    () => paginateArticles(orderedArticles, requestedPage, BLOG_PAGE_SIZE),
+    [orderedArticles, requestedPage],
   )
 
   const showFeatured =

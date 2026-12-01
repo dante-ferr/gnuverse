@@ -218,7 +218,25 @@ export const Articles: CollectionConfig = {
         return data
       },
     ],
-    afterChange: [deployAfterChange],
+    afterChange: [
+      async ({ doc, req }) => {
+        // Only one article can be highlighted at a time.
+        if (doc.featured && !req.context.skipFeaturedReset) {
+          await req.payload.update({
+            collection: 'articles',
+            where: { and: [{ featured: { equals: true } }, { id: { not_equals: doc.id } }] },
+            data: { featured: false },
+            draft: false,
+            depth: 0,
+            overrideAccess: true,
+            req,
+            context: { skipFeaturedReset: true, skipSiteDeploy: true },
+          })
+        }
+        return doc
+      },
+      deployAfterChange,
+    ],
     afterDelete: [deployAfterDelete],
   },
   fields: [
@@ -271,6 +289,18 @@ export const Articles: CollectionConfig = {
       { label: 'Experiências', value: 'experiencias' },
     ] },
     { name: 'cover', label: 'Imagem de capa (opcional)', type: 'upload', relationTo: 'media' },
+    {
+      name: 'featured',
+      label: 'Artigo em destaque',
+      type: 'checkbox',
+      defaultValue: false,
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'Aparece em destaque no topo do blog. Marcar este artigo desmarca o anterior. Sem nenhum marcado, o mais recente é o destaque.',
+      },
+      access: { create: isReviewerField, update: isReviewerField },
+    },
     {
       name: 'publishedAt',
       label: 'Data de publicação',

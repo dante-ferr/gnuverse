@@ -78,6 +78,7 @@ export function validateArticle(doc) {
     category, body: doc.body, references,
     hashtags,
     publishedAt,
+    featured: doc.featured === true,
     cover: doc.cover && typeof doc.cover === 'object' ? doc.cover : undefined,
   }
 }

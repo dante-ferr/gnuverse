@@ -111,3 +111,10 @@ export function getBlogPageHref(page: number, basePath = '/blog'): string {
   if (page <= 1) return `${cleanBase}/`
   return `${cleanBase}/pagina/${page}/`
 }
+
+/** Moves the editor-chosen featured article to the front; no-op when none is flagged. */
+export function promoteFeatured(articles: Article[]): Article[] {
+  const index = articles.findIndex((article) => article.featured === true)
+  if (index <= 0) return articles
+  return [articles[index], ...articles.slice(0, index), ...articles.slice(index + 1)]
+}

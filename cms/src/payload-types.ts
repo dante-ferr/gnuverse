@@ -235,6 +235,10 @@ export interface Article {
   reviewNotes?: string | null;
   category?: ('reflexoes' | 'educacao' | 'acesso' | 'experiencias') | null;
   cover?: (number | null) | Media;
+  /**
+   * Aparece em destaque no topo do blog. Marcar este artigo desmarca o anterior. Sem nenhum marcado, o mais recente é o destaque.
+   */
+  featured?: boolean | null;
   publishedAt?: string | null;
   hashtags?:
     | {
@@ -461,6 +465,7 @@ export interface ArticlesSelect<T extends boolean = true> {
   reviewNotes?: T;
   category?: T;
   cover?: T;
+  featured?: T;
   publishedAt?: T;
   hashtags?:
     | T

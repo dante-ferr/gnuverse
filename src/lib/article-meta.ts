@@ -15,6 +15,7 @@ export type Article = {
   category: string
   hashtags?: string[]
   publishedAt?: string
+  featured?: boolean
   body: SerializedEditorState
   references: ArticleReference[]
   cover?: { url: string; alt: string; credit: string }
