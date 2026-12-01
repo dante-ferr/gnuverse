@@ -5,6 +5,7 @@ import { parse } from 'smol-toml'
 import type { Rules } from '../domain/types.ts'
 import { pipelineRulesFrom } from '../pipeline/load-rules.ts'
 import type { PipelineRules } from '../pipeline/rules.ts'
+import { muralRulesFrom, type MuralRules } from '../mural/rules.ts'
 
 export type GameRules = {
   initialBalance: number
@@ -25,6 +26,7 @@ export type GameRules = {
 export type LoadedGameConfig = {
   rules: GameRules
   pipeline: PipelineRules
+  mural: MuralRules
 }
 
 const economyDefaults = {
@@ -118,6 +120,13 @@ function readSiblingPipelineTable(configAbsolutePath: string): Record<string, un
   return parsed
 }
 
+/** Sibling `mural.toml` (flat keys). Missing file means defaults. */
+function readSiblingMuralTable(configAbsolutePath: string): Record<string, unknown> {
+  const siblingPath = path.join(path.dirname(configAbsolutePath), 'mural.toml')
+  if (!existsSync(siblingPath)) return {}
+  return parse(readFileSync(siblingPath, 'utf8')) as Record<string, unknown>
+}
+
 function parseConfig(
   contents: Record<string, unknown>,
   configAbsolutePath: string,
@@ -136,7 +145,8 @@ function parseConfig(
   if (rules.initialBalance > pipeline.passiveCap) {
     throw new Error('initial_balance must not exceed passive_cap')
   }
-  return { rules, pipeline }
+  const mural = muralRulesFrom(readSiblingMuralTable(configAbsolutePath))
+  return { rules, pipeline, mural }
 }
 
 function readGameConfigFromDisk(absolutePath: string): LoadedGameConfig {
@@ -190,6 +200,8 @@ export function applyLoadedGameConfig(rules: Rules, loaded: LoadedGameConfig): v
   const pipeline = rules.pipeline as unknown as Record<string, unknown>
   for (const key of Object.keys(pipeline)) delete pipeline[key]
   Object.assign(rules.pipeline, loaded.pipeline)
+  // Canvas size is fixed once canvases exist; keep the running value.
+  Object.assign(rules.mural, { ...loaded.mural, canvasSize: rules.mural.canvasSize })
   rules.cap = loaded.pipeline.walletCap
   rules.initialBalance = loaded.rules.initialBalance
   rules.intervalMs = Math.max(1, Math.round(60_000 / loaded.pipeline.coinsPerMinute))

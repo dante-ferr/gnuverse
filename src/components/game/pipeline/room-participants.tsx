@@ -15,7 +15,9 @@ type Props = {
   user: User | null
   creatorId: string
   members: Member[]
-  collaborators: PipelineFrame['collaborators']
+  collaborators?: PipelineFrame['collaborators']
+  /** API prefix for room routes (default Open Pipeline rooms). */
+  apiBase?: string
   spentByUserId?: Record<string, number>
   busy?: boolean
   onRefresh: () => Promise<void>
@@ -34,7 +36,8 @@ export function RoomParticipants({
   user,
   creatorId,
   members,
-  collaborators,
+  collaborators = [],
+  apiBase = '/api/rooms',
   spentByUserId,
   busy,
   onRefresh,
@@ -52,7 +55,7 @@ export function RoomParticipants({
     let active = true
     api
       .request<{ events?: GameEvent[] }>(
-        `/api/rooms/${encodeURIComponent(roomId)}/members/${encodeURIComponent(historyMemberId)}/history`,
+        `${apiBase}/${encodeURIComponent(roomId)}/members/${encodeURIComponent(historyMemberId)}/history`,
       )
       .then((result) => {
         if (active) setHistoryEvents(Array.isArray(result.events) ? result.events : [])
@@ -64,7 +67,7 @@ export function RoomParticipants({
     return () => {
       active = false
     }
-  }, [api, roomId, historyMemberId, onError])
+  }, [api, apiBase, roomId, historyMemberId, onError])
   const collaboratorIds = new Set(collaborators.map((person) => person.id))
   const peopleById = new Map<string, Member>()
   for (const member of members) peopleById.set(member.id, member)
@@ -98,7 +101,7 @@ export function RoomParticipants({
     }
     void (async () => {
       try {
-        await api.request(`/api/rooms/${roomId}/proposals`, {
+        await api.request(`${apiBase}/${roomId}/proposals`, {
           type: 'ban',
           targetId,
           reason,

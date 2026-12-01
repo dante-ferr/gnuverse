@@ -1,0 +1,20 @@
+# Mural (collaborative pixel art). Spec: docs/src/game/mural.md
+# Hot-reloaded by `game:dev` like pipeline.toml. Canvas size is fixed once rooms exist.
+
+canvas_size = 1024 # Width and height of every mural canvas, in pixels
+pixel_cost = 1 # Coins per blank pixel or a pixel the same player painted last
+overwrite_cost = 3 # Coins per pixel painted last by another player
+max_pixels_per_paint = 256 # Staged pixels sent in one confirmation
+checkpoint_spend_coins = 200 # Coins spent in the room since the last checkpoint that save a new one
+checkpoint_limit = 20 # Spend checkpoints kept per room (plus the room-creation one)
+max_rooms = 50 # Concurrent mural rooms on this server (each canvas is ~3 MB in RAM while open)
+max_rooms_per_creator = 3 # Mural rooms one non-admin player may own at once
+thumbnail_size = 128 # Lobby card thumbnail width and height (must divide canvas_size)
+
+# Fixed palette. Index 0 is the blank canvas color.
+palette = [
+  "#ffffff", "#d4d7d9", "#898d90", "#515252", "#000000", "#6d482f", "#9c6926", "#ffb470",
+  "#6d001a", "#be0039", "#ff4500", "#ff3881", "#ff99aa", "#ffa800", "#ffd635", "#fff8b8",
+  "#00a368", "#00cc78", "#7eed56", "#00756f", "#009eaa", "#00ccc0", "#2450a4", "#3690ea",
+  "#51e9f4", "#493ac1", "#6a5cff", "#94b3ff", "#811e9f", "#b44ac0", "#e4abff", "#de107f",
+]

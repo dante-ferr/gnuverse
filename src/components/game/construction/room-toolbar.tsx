@@ -7,6 +7,9 @@ type Props = {
   title: string
   product?: string
   showBack?: boolean
+  backHref?: string
+  backLabel?: string
+  createLabel?: string
   onCreate: () => void
   canDelete: boolean
   onDelete: () => void
@@ -17,6 +20,9 @@ export function RoomToolbar({
   title,
   product = 'Open Pipeline',
   showBack = true,
+  backHref = '/jogo/',
+  backLabel = '← Salas',
+  createLabel = 'Nova sala',
   onCreate,
   canDelete,
   onDelete,
@@ -24,8 +30,8 @@ export function RoomToolbar({
   return (
     <div className={styles.detailToolbar}>
       {showBack && (
-        <a className={styles.backLink} href="/jogo/">
-          ← Salas
+        <a className={styles.backLink} href={backHref}>
+          {backLabel}
         </a>
       )}
       <div className={styles.gameTitleBlock}>
@@ -37,7 +43,7 @@ export function RoomToolbar({
         {connection === 'live' ? 'Ao vivo' : connection === 'connecting' ? 'Conectando' : 'Offline'}
       </span>
       <button className={styles.secondary} onClick={onCreate}>
-        Nova sala
+        {createLabel}
       </button>
       {canDelete && (
         <button

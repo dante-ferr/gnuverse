@@ -9,6 +9,7 @@ import { RoomService } from '../rooms/room-service.ts'
 import { GovernanceService } from '../governance/governance-service.ts'
 import { SimulationCoordinator } from '../runtime/simulation-coordinator.ts'
 import { clientAddress, json, readBody } from './http-helpers.ts'
+import type { MuralRoutes } from './mural-routes.ts'
 import { can, canManageRoom } from '../../core/authz/policy.ts'
 import { isPipelineFrame } from '../pipeline/world/frame.ts'
 import {
@@ -36,6 +37,7 @@ type Dependencies = {
   rooms: RoomService
   governance: GovernanceService
   runtime: SimulationCoordinator
+  murals?: MuralRoutes
   origins: string[]
 }
 
@@ -185,6 +187,8 @@ export class HttpApplication {
         }
         fail(404, 'Não encontrado.')
       }
+      if (path[1] === 'murals' && this.services.murals)
+        return await this.services.murals.handle(req, res, path, requestUrl, body)
       if (path[1] !== 'rooms') fail(404, 'Não encontrado.')
       if (req.method === 'GET' && path.length === 2) {
         const pageSize = Math.min(

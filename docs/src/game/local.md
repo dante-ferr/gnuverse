@@ -62,3 +62,15 @@ Manual: create or open a room at `/jogo/sala/?id=`, place belts while signed in,
 ## Prototype limits
 
 Single instance; `.writer-lock` beside the DB (do not delete while the server runs). Legacy rooms without `kind: "pipeline"` are hidden from the list. Do not treat this as a public-ready service.
+
+## Resetting and seeding local data
+
+- `make game-reset` wipes the local game database (`GAME_DB_PATH`): game profiles,
+  Open Pipeline rooms, murals and canvases. It refuses while `make dev` holds the
+  database lock.
+- `make game-seed` creates demo murals painted by the CMS demo accounts through
+  the real `/api/murals` API (`scripts/seed-game-demo.ts`). Run it after
+  `make cms-seed`, with the game server stopped. It skips murals that exist.
+- `make reset` does both resets and both seeds. Game profiles are keyed by CMS
+  user id (`cms:<id>`), so reset the game database whenever the CMS database is
+  reset.

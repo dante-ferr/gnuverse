@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Member, Proposal, Rules, Room, User } from '../domain/types.ts'
+import type { Member, Proposal, Rules, Room, RoomBase, User } from '../domain/types.ts'
 import { fail, text, mode } from '../domain/validation.ts'
 import { SimulationCoordinator } from '../runtime/simulation-coordinator.ts'
 import { HistoryService } from '../rooms/history-service.ts'
@@ -14,26 +14,35 @@ import { CheckpointService } from '../rooms/checkpoint-service.ts'
  * soon as more than half of the contributors agree; the owner can still reject
  * it to close it.
  */
-export class GovernanceService {
+/** Checkpoint lookup and restore for one room kind (factory frames or mural canvases). */
+export type RestoreTarget<R extends RoomBase, S = unknown> = {
+  find(room: R, snapshotId: string): S
+  restore(room: R, snapshot: S, actorId: string | null, proposalId: string): void
+}
+
+/** Publishes a room change to its viewers. */
+export type RoomNotifier<R extends RoomBase> = { afterAction(room: R): void }
+
+export class GovernanceService<R extends RoomBase = Room> {
   private rules: Readonly<Rules>
   private now: () => number
-  private runtime: SimulationCoordinator
+  private runtime: RoomNotifier<R>
   private history: HistoryService
-  private checkpoints: CheckpointService
+  private checkpoints: RestoreTarget<R>
   constructor(
     rules: Readonly<Rules>,
     now: () => number,
-    runtime: SimulationCoordinator,
+    runtime: RoomNotifier<R> | SimulationCoordinator,
     history: HistoryService,
-    checkpoints = new CheckpointService(rules, history),
+    checkpoints: RestoreTarget<R> | CheckpointService = new CheckpointService(rules, history),
   ) {
     this.rules = rules
     this.now = now
-    this.runtime = runtime
+    this.runtime = runtime as RoomNotifier<R>
     this.history = history
-    this.checkpoints = checkpoints
+    this.checkpoints = checkpoints as RestoreTarget<R>
   }
-  private enact(room: Room, proposal: Proposal, actorId: string | null) {
+  private enact(room: R, proposal: Proposal, actorId: string | null) {
     if (proposal.type === 'restore') {
       const snapshot = this.checkpoints.find(room, proposal.targetId)
       this.checkpoints.restore(room, snapshot, actorId, proposal.id)
@@ -54,14 +63,14 @@ export class GovernanceService {
     proposal.executedAt = this.now()
   }
   /** True when `expireBans` would change something, so reads can skip the write transaction. */
-  hasExpiredBans(room: Room) {
+  hasExpiredBans(room: R) {
     const now = this.now()
     return Object.values(room.members).some(
       (participant) =>
         participant.banned && participant.bannedUntil !== undefined && participant.bannedUntil <= now,
     )
   }
-  expireBans(room: Room) {
+  expireBans(room: R) {
     for (const participant of Object.values(room.members))
       if (
         participant.banned &&
@@ -74,13 +83,13 @@ export class GovernanceService {
         })
       }
   }
-  private byMajority(room: Room, proposal: Proposal) {
+  private byMajority(room: R, proposal: Proposal) {
     return proposal.type === 'restore'
       ? room.restoreByMajority === true
       : room.banByMajority === true
   }
   /** Members who may agree with this proposal. The ban target is left out. */
-  private voters(room: Room, proposal: Proposal) {
+  private voters(room: R, proposal: Proposal) {
     return Object.values(room.members).filter(
       (member) =>
         member.contributions > 0 &&
@@ -88,11 +97,11 @@ export class GovernanceService {
         !(proposal.type === 'ban' && member.id === proposal.targetId),
     )
   }
-  private canAgree(room: Room, proposal: Proposal, member: Member) {
+  private canAgree(room: R, proposal: Proposal, member: Member) {
     return this.voters(room, proposal).some((voter) => voter.id === member.id)
   }
   /** Agreement count shown to the owner, and the majority line when voting decides. */
-  tally(room: Room, proposal: Proposal) {
+  tally(room: R, proposal: Proposal) {
     const voters = this.voters(room, proposal).map((member) => member.id)
     const supporters = (proposal.supporters ?? []).filter((id) => voters.includes(id))
     return {
@@ -102,7 +111,7 @@ export class GovernanceService {
     }
   }
   /** Public proposals with their agreement counts. */
-  publicProposals(room: Room) {
+  publicProposals(room: R) {
     return room.proposals.map((proposal) => ({
       ...proposal,
       supporters: proposal.supporters ?? [],
@@ -110,7 +119,7 @@ export class GovernanceService {
       tally: this.tally(room, proposal),
     }))
   }
-  private closeIfMajority(room: Room, proposal: Proposal, actorId: string) {
+  private closeIfMajority(room: R, proposal: Proposal, actorId: string) {
     if (!this.byMajority(room, proposal) || proposal.status !== 'pending') return
     const tally = this.tally(room, proposal)
     if (tally.supporters < tally.needed) return
@@ -127,7 +136,7 @@ export class GovernanceService {
     this.enact(room, proposal, null)
   }
   propose(
-    room: Room,
+    room: R,
     user: User,
     participant: Member,
     body: Record<string, unknown>,
@@ -182,7 +191,7 @@ export class GovernanceService {
     }
     return { proposal }
   }
-  support(room: Room, user: User, participant: Member, proposal: Proposal) {
+  support(room: R, user: User, participant: Member, proposal: Proposal) {
     if (!this.canAgree(room, proposal, participant))
       fail(
         403,
@@ -202,7 +211,7 @@ export class GovernanceService {
     return { ok: true, status: proposal.status, tally: this.tally(room, proposal) }
   }
   decide(
-    room: Room,
+    room: R,
     user: User,
     proposal: Proposal,
     body: Record<string, unknown>,

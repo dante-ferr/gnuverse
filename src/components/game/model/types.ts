@@ -62,11 +62,13 @@ export type Checkpoint = {
   actorId: string | null
   reason: string
   kind: 'created' | 'spend' | 'pre-restore'
-  tick: number
-  deliveries: number
-  version: string
-  belts: number
-  chunks: number
+  tick?: number
+  deliveries?: number
+  version?: string
+  belts?: number
+  chunks?: number
+  /** Painted pixel count (Mural checkpoints). */
+  painted?: number
 }
 export type RoomGovernance = {
   restoreByMajority: boolean

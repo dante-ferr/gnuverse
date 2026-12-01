@@ -4,11 +4,14 @@ import { dirname, resolve } from 'node:path'
 import type { State } from '../domain/types.ts'
 import { acquireDatabaseLock } from './database-lock.ts'
 
+const BLOB_TABLE_SQL =
+  'CREATE TABLE IF NOT EXISTS game_blobs (key TEXT PRIMARY KEY, value BLOB NOT NULL)'
+
 export type PostgresPoolLike = {
   query: (
     text: string,
     values?: unknown[],
-  ) => Promise<{ rows: Array<{ value?: string }> }>
+  ) => Promise<{ rows: Array<{ value?: string | Uint8Array }> }>
   end: () => Promise<void>
 }
 
@@ -19,6 +22,7 @@ function normalizeState(saved: Partial<State> & { towers?: State['rooms'] } | un
     users: saved?.users ?? {},
     sessions: {},
     rooms: saved?.rooms ?? saved?.towers ?? {},
+    murals: saved?.murals ?? {},
   }
 }
 
@@ -27,6 +31,7 @@ function normalizeLoadedRooms(state: State) {
     room.allowCreatorBan = room.allowCreatorBan === true
     room.chat ??= []
   }
+  for (const room of Object.values(state.murals)) room.chat ??= []
 }
 
 function shouldUsePostgresSSL(connectionString: string): boolean {
@@ -49,6 +54,11 @@ export class GameStore {
   private pool: PostgresPoolLike | null = null
   private pendingSnapshot: string | null = null
   private flushing: Promise<void> | null = null
+  /** Postgres blob writes waiting for the flush loop (`null` deletes). Latest write per key wins. */
+  private pendingBlobs = new Map<string, Uint8Array | null>()
+  private getBlobStatement: StatementSync | null = null
+  private putBlobStatement: StatementSync | null = null
+  private deleteBlobStatement: StatementSync | null = null
   onRollback: () => void = () => {}
 
   constructor(dbPath: string) {
@@ -64,7 +74,8 @@ export class GameStore {
     }
     try {
       db.exec(
-        'PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS game_state (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)',
+        'PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS game_state (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL); ' +
+          BLOB_TABLE_SQL,
       )
     } catch (error) {
       db.close()
@@ -78,6 +89,11 @@ export class GameStore {
     this.save = db.prepare(
       'INSERT INTO game_state(id,value) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value',
     )
+    this.getBlobStatement = db.prepare('SELECT value FROM game_blobs WHERE key=?')
+    this.putBlobStatement = db.prepare(
+      'INSERT INTO game_blobs(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+    )
+    this.deleteBlobStatement = db.prepare('DELETE FROM game_blobs WHERE key=?')
   }
 
   private static createFromPostgres(pool: PostgresPoolLike, initialState: State): GameStore {
@@ -88,6 +104,10 @@ export class GameStore {
     store.pool = pool
     store.pendingSnapshot = null
     store.flushing = null
+    store.pendingBlobs = new Map()
+    store.getBlobStatement = null
+    store.putBlobStatement = null
+    store.deleteBlobStatement = null
     store.onRollback = () => {}
     store.state = initialState
     normalizeLoadedRooms(store.state)
@@ -115,27 +135,39 @@ export class GameStore {
     await pool.query(
       'CREATE TABLE IF NOT EXISTS game_state (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)',
     )
+    await pool.query(BLOB_TABLE_SQL.replace('BLOB', 'BYTEA'))
     const result = await pool.query('SELECT value FROM game_state WHERE id=1')
-    const raw = result.rows[0]?.value
+    const raw = result.rows[0]?.value as string | undefined
     const initialState = normalizeState(raw ? JSON.parse(raw) : undefined)
     return GameStore.createFromPostgres(pool, initialState)
   }
 
   private async flushLoop(): Promise<void> {
     try {
-      while (this.pendingSnapshot !== null && this.pool) {
+      while ((this.pendingSnapshot !== null || this.pendingBlobs.size) && this.pool) {
         const snapshot = this.pendingSnapshot
         this.pendingSnapshot = null
-        await this.pool.query(
-          'INSERT INTO game_state(id,value) VALUES(1,$1) ON CONFLICT(id) DO UPDATE SET value=excluded.value',
-          [snapshot],
-        )
+        if (snapshot !== null)
+          await this.pool.query(
+            'INSERT INTO game_state(id,value) VALUES(1,$1) ON CONFLICT(id) DO UPDATE SET value=excluded.value',
+            [snapshot],
+          )
+        const blobs = [...this.pendingBlobs]
+        this.pendingBlobs.clear()
+        for (const [key, value] of blobs) {
+          if (value === null) await this.pool.query('DELETE FROM game_blobs WHERE key=$1', [key])
+          else
+            await this.pool.query(
+              'INSERT INTO game_blobs(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+              [key, Buffer.from(value)],
+            )
+        }
       }
     } catch (error) {
       console.error('Failed to persist game state to Postgres:', error)
     } finally {
       this.flushing = null
-      if (this.pendingSnapshot !== null && this.pool) {
+      if ((this.pendingSnapshot !== null || this.pendingBlobs.size) && this.pool) {
         this.flushing = this.flushLoop()
       }
     }
@@ -158,6 +190,44 @@ export class GameStore {
         this.flushing = this.flushLoop()
       }
     }
+  }
+
+  /** Reads a binary value stored next to the JSON state (mural canvases). */
+  async getBlob(key: string): Promise<Uint8Array | null> {
+    if (this.getBlobStatement) {
+      const row = this.getBlobStatement.get(key)
+      return row ? new Uint8Array(row.value as Uint8Array) : null
+    }
+    if (this.pool) {
+      if (this.pendingBlobs.has(key)) return this.pendingBlobs.get(key) ?? null
+      const result = await this.pool.query('SELECT value FROM game_blobs WHERE key=$1', [key])
+      const value = result.rows[0]?.value
+      return value instanceof Uint8Array ? new Uint8Array(value) : null
+    }
+    return null
+  }
+
+  /** Writes a binary value. SQLite writes now; Postgres queues it for the flush loop. */
+  putBlob(key: string, value: Uint8Array) {
+    if (this.putBlobStatement) {
+      this.putBlobStatement.run(key, value)
+      return
+    }
+    this.queueBlob(key, value)
+  }
+
+  deleteBlob(key: string) {
+    if (this.deleteBlobStatement) {
+      this.deleteBlobStatement.run(key)
+      return
+    }
+    this.queueBlob(key, null)
+  }
+
+  private queueBlob(key: string, value: Uint8Array | null) {
+    if (!this.pool) return
+    this.pendingBlobs.set(key, value)
+    if (!this.flushing) this.flushing = this.flushLoop()
   }
 
   persist() {

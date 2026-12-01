@@ -1,13 +1,17 @@
 import { loadGameConfig } from '../config/load-game-config.ts'
 import type { PipelineRules } from '../pipeline/rules.ts'
 import type { Rules } from '../domain/types.ts'
+import type { MuralRules } from '../mural/rules.ts'
 
 export function createRules(
-  overrides: Partial<Omit<Rules, 'pipeline'>> & { pipeline?: Partial<PipelineRules> } = {},
+  overrides: Partial<Omit<Rules, 'pipeline' | 'mural'>> & {
+    pipeline?: Partial<PipelineRules>
+    mural?: Partial<MuralRules>
+  } = {},
 ): Rules {
   const loaded = loadGameConfig()
   const configured = loaded.rules
-  const { pipeline: pipelineOverride, ...rest } = overrides
+  const { pipeline: pipelineOverride, mural: muralOverride, ...rest } = overrides
   const pipeline = { ...loaded.pipeline, ...pipelineOverride }
   // Mutable so `watchGameConfig` can hot-reload TOML into the live rules object.
   const rules: Rules = {
@@ -30,6 +34,7 @@ export function createRules(
       process.env.GAME_INFINITE_COINS === 'true',
     bdflVeto: configured.bdflVeto,
     pipeline,
+    mural: { ...loaded.mural, ...muralOverride },
     ...rest,
   }
   for (const key of [

@@ -15,6 +15,11 @@ import { GovernanceService } from './governance/governance-service.ts'
 import { CheckpointService } from './rooms/checkpoint-service.ts'
 import { SimulationCoordinator } from './runtime/simulation-coordinator.ts'
 import { HttpApplication } from './transport/http-application.ts'
+import { MuralRoutes } from './transport/mural-routes.ts'
+import { MuralCanvasStore } from './mural/canvas-store.ts'
+import { MuralRuntime } from './mural/mural-runtime.ts'
+import { MuralService } from './mural/mural-service.ts'
+import type { MuralRoom } from './domain/types.ts'
 import {
   applyLoadedGameConfig,
   resolveGameConfigPath,
@@ -71,6 +76,25 @@ export function createGameServer(options: ServerOptions = {}) {
     checkpoints,
   )
   const governance = new GovernanceService(rules, now, runtime, history, checkpoints)
+  const canvases = new MuralCanvasStore(store, rules.mural.canvasSize, now)
+  const muralRuntime = new MuralRuntime(canvases)
+  const muralHistory = new HistoryService(now, (roomId) => muralRuntime.publishChange(roomId))
+  const murals = new MuralService(store, rules, now, wallet, muralHistory, canvases, muralRuntime)
+  const muralGovernance = new GovernanceService<MuralRoom>(
+    rules,
+    now,
+    muralRuntime,
+    muralHistory,
+    murals.checkpoints,
+  )
+  const muralRoutes = new MuralRoutes({
+    store,
+    auth,
+    murals,
+    governance: muralGovernance,
+    runtime: muralRuntime,
+    canvases,
+  })
   const origins = options.allowedOrigins ?? resolveGameAllowedOrigins()
   const application = new HttpApplication({
     store,
@@ -81,6 +105,7 @@ export function createGameServer(options: ServerOptions = {}) {
     rooms,
     governance,
     runtime,
+    murals: muralRoutes,
     origins,
   })
   const server = createServer((request, response) => {
@@ -89,6 +114,10 @@ export function createGameServer(options: ServerOptions = {}) {
   server.requestTimeout = 120000
   server.headersTimeout = 10000
   runtime.start(governance)
+  muralRuntime.start(() => {
+    for (const room of Object.values(store.state.murals))
+      if (muralGovernance.hasExpiredBans(room)) store.atomic(() => muralGovernance.expireBans(room))
+  })
   let stopWatching: (() => void) | undefined
   if (!options.rules) {
     const configPath = resolveGameConfigPath(process.env.GAME_CONFIG_PATH)
@@ -119,6 +148,7 @@ export function createGameServer(options: ServerOptions = {}) {
       closed = true
       stopWatching?.()
       runtime.close()
+      muralRuntime.close()
       store.persist()
       await new Promise<void>((resolveClose) => {
         if (!server.listening) return resolveClose()

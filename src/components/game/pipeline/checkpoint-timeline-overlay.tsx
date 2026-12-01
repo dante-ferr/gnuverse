@@ -30,6 +30,8 @@ type Props = {
   busy?: boolean
   onPropose: (snapshotId: string, reason: string) => Promise<boolean>
   onClose: () => void
+  /** Custom preview (for games without a pipeline frame); skips frame fetching. */
+  renderCheckpointPreview?: (checkpoint: Checkpoint) => React.ReactNode
 }
 
 /** Checkpoint timeline: pick a point, preview its factory, propose restoring it. */
@@ -44,6 +46,7 @@ export function CheckpointTimelineOverlay({
   busy,
   onPropose,
   onClose,
+  renderCheckpointPreview,
 }: Props) {
   const timeline = [...checkpoints].sort((a, b) => b.createdAt - a.createdAt)
   const [selectedId, setSelectedId] = useState(timeline[0]?.id ?? '')
@@ -53,7 +56,7 @@ export function CheckpointTimelineOverlay({
   const frame = selected ? frames[selected.id] : undefined
 
   useEffect(() => {
-    if (!selectedId || frames[selectedId]) return
+    if (renderCheckpointPreview || !selectedId || frames[selectedId]) return
     let active = true
     api
       .request<{ frame: PipelineFrame }>(
@@ -72,7 +75,7 @@ export function CheckpointTimelineOverlay({
     return () => {
       active = false
     }
-  }, [api, roomId, selectedId, frames])
+  }, [api, roomId, selectedId, frames, renderCheckpointPreview])
 
   const submit = async () => {
     if (!selected) return
@@ -109,31 +112,43 @@ export function CheckpointTimelineOverlay({
           </ol>
           {selected ? (
             <section className={styles.detail} aria-label="Prévia do checkpoint">
-              <FramePreview
-                frame={frame && frame !== 'error' ? frame : null}
-                rules={rules}
-                className={styles.preview}
-              />
-              {frame === 'error' ? (
+              {renderCheckpointPreview ? (
+                renderCheckpointPreview(selected)
+              ) : (
+                <FramePreview
+                  frame={frame && frame !== 'error' ? frame : null}
+                  rules={rules}
+                  className={styles.preview}
+                />
+              )}
+              {!renderCheckpointPreview && frame === 'error' ? (
                 <p className={styles.empty}>Não foi possível carregar a prévia.</p>
               ) : null}
               <dl className={styles.stats}>
-                <div>
-                  <dt>Versão</dt>
-                  <dd>{selected.version}</dd>
-                </div>
-                <div>
-                  <dt>Pontuação</dt>
-                  <dd>{formatNumber(selected.deliveries)}</dd>
-                </div>
-                <div>
-                  <dt>Esteiras</dt>
-                  <dd>{formatNumber(selected.belts)}</dd>
-                </div>
-                <div>
-                  <dt>Trechos</dt>
-                  <dd>{formatNumber(selected.chunks)}</dd>
-                </div>
+                {selected.version !== undefined ? (
+                  <div>
+                    <dt>Versão</dt>
+                    <dd>{selected.version}</dd>
+                  </div>
+                ) : null}
+                {typeof selected.deliveries === 'number' ? (
+                  <div>
+                    <dt>Pontuação</dt>
+                    <dd>{formatNumber(selected.deliveries)}</dd>
+                  </div>
+                ) : null}
+                {typeof selected.belts === 'number' ? (
+                  <div>
+                    <dt>Esteiras</dt>
+                    <dd>{formatNumber(selected.belts)}</dd>
+                  </div>
+                ) : null}
+                {typeof selected.chunks === 'number' ? (
+                  <div>
+                    <dt>Trechos</dt>
+                    <dd>{formatNumber(selected.chunks)}</dd>
+                  </div>
+                ) : null}
               </dl>
               {canPropose ? (
                 <div className={styles.propose}>

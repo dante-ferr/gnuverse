@@ -10,6 +10,7 @@ import styles from './game/game-shell.module.css'
 const pages = [
   { href: '/', label: 'Início' },
   { href: '/jogo/', label: 'Jogo' },
+  { href: '/mural/', label: 'Mural' },
   { href: '/blog/', label: 'Blog' },
   { href: '/quizzes/', label: 'Quizzes' },
   { href: '/sobre/', label: 'Sobre' },
@@ -22,7 +23,7 @@ export function SiteHeader() {
   const [busy, setBusy] = useState(false)
 
   // In-room chrome owns the top bar; lobby/dashboard uses this site bar.
-  if (pathname?.startsWith('/jogo/sala')) {
+  if (pathname?.startsWith('/jogo/sala') || pathname?.startsWith('/mural/sala')) {
     return null
   }
 

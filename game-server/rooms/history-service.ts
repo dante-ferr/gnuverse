@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Room, Snapshot } from '../domain/types.ts'
+import type { Room, RoomBase, Snapshot } from '../domain/types.ts'
 export class HistoryService {
   private now: () => number
   private onChange: (roomId: string) => void
@@ -7,7 +7,7 @@ export class HistoryService {
     this.now = now
     this.onChange = onChange
   }
-  event(room: Room, type: string, actorId: string | null, detail: unknown) {
+  event(room: RoomBase, type: string, actorId: string | null, detail: unknown) {
     room.events.push({
       id: randomUUID(),
       type,

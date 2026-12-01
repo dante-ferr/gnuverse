@@ -75,6 +75,32 @@ export class GameApi {
     return data as T
   }
 
+  /** GET of a binary payload (mural canvases). */
+  async requestBytes(path: string): Promise<{ bytes: Uint8Array; headers: Headers }> {
+    const baseUrl = resolveGameApiUrl()
+    if (!baseUrl) throw new Error('O servidor do jogo ainda não foi configurado neste ambiente.')
+    let response: Response
+    try {
+      response = await fetch(`${baseUrl}${path}`, {
+        headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+        signal: AbortSignal.timeout(30000),
+      })
+    } catch {
+      throw new Error('Não foi possível conectar ao servidor do jogo. Confira se o backend está em execução.')
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}))
+      throw new Error((data as { error?: string }).error || 'Não foi possível carregar o mural.')
+    }
+    return { bytes: new Uint8Array(await response.arrayBuffer()), headers: response.headers }
+  }
+
+  /** SSE stream at an API path (for example `/api/murals/<id>/events`). */
+  streamPath(path: string) {
+    const baseUrl = resolveGameApiUrl() || GAME_API_URL
+    return new EventSource(`${baseUrl}${path}`)
+  }
+
   stream(roomId: string) {
     const baseUrl = resolveGameApiUrl() || GAME_API_URL
     return new EventSource(

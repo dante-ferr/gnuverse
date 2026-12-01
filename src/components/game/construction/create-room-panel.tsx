@@ -9,6 +9,10 @@ export type CreateRoomPanelProps = {
   loading?: boolean
   loginHref?: string
   minContributions: number
+  /** Dialog heading and submit label (defaults: Open Pipeline room). */
+  title?: string
+  submitLabel?: string
+  noun?: string
   onClose: () => void
   onCreateRoom: (form: HTMLFormElement) => void
 }
@@ -19,6 +23,9 @@ export function CreateRoomPanel({
   loading = false,
   loginHref,
   minContributions,
+  title = 'Nova sala',
+  submitLabel = 'Criar sala',
+  noun = 'uma sala',
   onClose,
   onCreateRoom,
 }: CreateRoomPanelProps) {
@@ -58,14 +65,14 @@ export function CreateRoomPanel({
       }}
     >
       <div className={styles.panelTitle}>
-        <h2 id={titleId}>Nova sala</h2>
+        <h2 id={titleId}>{title}</h2>
         <button type="button" className={styles.quiet} onClick={onClose}>
           Fechar
         </button>
       </div>
       {loginHref ? (
         <p>
-          <a href={loginHref}>Entre na conta</a> para criar uma sala.
+          <a href={loginHref}>Entre na conta</a> para criar {noun}.
         </p>
       ) : (
         <form className={styles.form} onSubmit={handleSubmit}>
@@ -92,7 +99,7 @@ export function CreateRoomPanel({
           </label>
           {error && <p role="alert">{error}</p>}
           <button className={styles.primary} disabled={busy || loading}>
-            Criar sala
+            {submitLabel}
           </button>
         </form>
       )}

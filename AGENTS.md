@@ -16,6 +16,10 @@ This repo is **make-centric**. Prefer `make <target>` over raw `npm run` for day
 
 The playable game is Open Pipeline v0.1, specified in [`docs/src/game/open-pipeline-proposal.md`](docs/src/game/open-pipeline-proposal.md). Read [`game-server/config/pipeline.toml`](game-server/config/pipeline.toml) (gameplay/presentation) and [`game-server/config/game.config.toml`](game-server/config/game.config.toml) (server/lobby/chat) before changing numbers. Splitters, tunnels, and combiners are available in all rooms. Progression (cumulative chapter demands, three cores in a Chebyshev ring 3–4, starter-only ownership at create, grass in a preview neighbor) is documented in [`docs/src/game/progression.md`](docs/src/game/progression.md) and wired for normal rooms. Element catalog (36 resources, tier 5) is authored in [`game-server/config/elements.toml`](game-server/config/elements.toml) and loaded into `rules.elements` via the shared catalog loader; preview with `make elements-serve`. Starters, chapters, machines, and presentation keys live in that TOML — do not hardcode element ids in TypeScript. See [`docs/src/game/elements.md`](docs/src/game/elements.md) and [`docs/src/decisions.md`](docs/src/decisions.md) §10.
 
+### Mural
+
+The pixel-art game lives at `/mural/` and `/mural/sala/?id=<uuid>` (API `/api/murals`), specified in [`docs/src/game/mural.md`](docs/src/game/mural.md). Its numbers and palette live in [`game-server/config/mural.toml`](game-server/config/mural.toml) (`rules.mural`). It reuses the room chrome, Participantes, Decisões, bans, and checkpoints. Canvas pixels live in the `game_blobs` table, never in the JSON state.
+
 ### Stack and URLs (keep as-is)
 
 - Static lobby at `/jogo/`, room URL `/jogo/sala/?id=<uuid>`, CMS login, separate Node **game-server**, SQLite, server-authoritative state over **SSE**. The grid tick does not use Matter.js.

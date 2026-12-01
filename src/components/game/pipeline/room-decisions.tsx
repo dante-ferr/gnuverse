@@ -19,6 +19,11 @@ type Props = {
   checkpoints: Checkpoint[]
   governance: RoomGovernance
   rules: PipelineRules | null
+  /** API prefix for room routes (default Open Pipeline rooms). */
+  apiBase?: string
+  /** Overrides rules.checkpointSpendCoins for the checkpoint meter. */
+  checkpointSpendCoins?: number
+  renderCheckpointPreview?: (checkpoint: Checkpoint) => React.ReactNode
   busy?: boolean
   canAdvance?: boolean
   onAdvance?: () => void
@@ -40,6 +45,9 @@ export function RoomDecisions({
   checkpoints,
   governance,
   rules,
+  apiBase = '/api/rooms',
+  checkpointSpendCoins,
+  renderCheckpointPreview,
   busy,
   canAdvance,
   onAdvance,
@@ -67,12 +75,12 @@ export function RoomDecisions({
   const settingsChanged =
     rulesDraft.restoreByMajority !== governance.restoreByMajority ||
     rulesDraft.banByMajority !== governance.banByMajority
-  const threshold = rules?.checkpointSpendCoins ?? 0
+  const threshold = checkpointSpendCoins ?? rules?.checkpointSpendCoins ?? 0
   const spent = Math.min(governance.checkpointSpend, threshold)
 
   const send = async (path: string, body: Record<string, unknown>, fallback: string) => {
     try {
-      await api.request(`/api/rooms/${roomId}${path}`, body)
+      await api.request(`${apiBase}/${roomId}${path}`, body)
       await onRefresh()
       return true
     } catch (cause) {
@@ -335,6 +343,7 @@ export function RoomDecisions({
           api={api}
           roomId={roomId}
           rules={rules}
+          renderCheckpointPreview={renderCheckpointPreview}
           checkpoints={checkpoints}
           pendingTargetId={pendingRestore?.targetId ?? null}
           canPropose={Boolean(user && (isBdfl || isContributor) && !pendingRestore)}

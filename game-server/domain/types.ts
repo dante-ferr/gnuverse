@@ -1,5 +1,6 @@
 import type { PipelineRules } from '../pipeline/rules.ts'
 import type { PipelineFrame } from '../pipeline/world/frame.ts'
+import type { MuralRules } from '../mural/rules.ts'
 import type { Role } from '../../core/authz/policy.ts'
 import type { Identity } from '../../core/authz/identity.ts'
 import type { IdentityProvider } from '../../core/authn/identity-provider.ts'
@@ -22,6 +23,7 @@ export type Rules = {
   prototype: boolean
   infiniteCoins: boolean
   pipeline: PipelineRules
+  mural: MuralRules
 }
 export type User = {
   roles?: readonly Role[]
@@ -96,7 +98,8 @@ export type Proposal = {
   executionStatus?: 'executed'
   executedAt?: number
 }
-export type Room = {
+/** Fields every room kind shares: membership, chat, history and governance. */
+export type RoomBase = {
   id: string
   name: string
   creatorId: string
@@ -107,23 +110,50 @@ export type Room = {
   banByMajority?: boolean
   /** Coins spent since the last checkpoint. */
   checkpointSpend?: number
-  cost: number
   eligibilityMode: 'automatic' | 'manual'
   minContributions: number
   members: Record<string, Member>
   chat: ChatMessage[]
-  snapshots: Snapshot[]
   events: RoomEvent[]
   proposals: Proposal[]
-  beltCount: number
-  frame: PipelineFrame
   lastActorId?: string
   actionCount: number
+}
+export type Room = RoomBase & {
+  cost: number
+  snapshots: Snapshot[]
+  beltCount: number
+  frame: PipelineFrame
+}
+/** Mural checkpoint metadata. Pixels live in the blob store under the snapshot id. */
+export type MuralSnapshot = {
+  id: string
+  createdAt: number
+  actorId: string | null
+  reason: string
+  kind: SnapshotKind
+  /** Painted (non-blank) pixels when the checkpoint was saved. */
+  painted: number
+}
+/** Mural room. Canvas pixels are not in the JSON state (see `mural/canvas-store.ts`). */
+export type MuralRoom = RoomBase & {
+  kind: 'mural'
+  createdAt: number
+  snapshots: MuralSnapshot[]
+  /** Pixel author ids. A canvas author index `n` (1-based) is `authors[n - 1]`; 0 is blank. */
+  authors: string[]
+  /** Increments on every paint and restore. Clients use it to spot missed events. */
+  version: number
+  /** Pixels with an author (not blank). */
+  painted: number
+  /** Coins spent in this room per player. Kept across restores. */
+  spentByUserId: Record<string, number>
 }
 export type State = {
   users: Record<string, User>
   sessions: Record<string, { userId: string; expiresAt: number }>
   rooms: Record<string, Room>
+  murals: Record<string, MuralRoom>
 }
 export type ServerOptions = {
   identityProvider?: IdentityProvider
@@ -132,5 +162,8 @@ export type ServerOptions = {
   contentCatalog?: import('../economy/content-catalog.ts').ContentCatalog
   now?: () => number
   allowedOrigins?: string[]
-  rules?: Partial<Omit<Rules, 'pipeline'>> & { pipeline?: Partial<PipelineRules> }
+  rules?: Partial<Omit<Rules, 'pipeline' | 'mural'>> & {
+    pipeline?: Partial<PipelineRules>
+    mural?: Partial<MuralRules>
+  }
 }

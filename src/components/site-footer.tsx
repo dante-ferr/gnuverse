@@ -8,7 +8,12 @@ export function SiteFooter() {
   const pathname = usePathname()
 
   // Keep game lobby and in-room canvas completely clear of the site footer.
-  if (pathname === '/jogo' || pathname?.startsWith('/jogo/')) {
+  if (
+    pathname === '/jogo' ||
+    pathname?.startsWith('/jogo/') ||
+    pathname === '/mural' ||
+    pathname?.startsWith('/mural/')
+  ) {
     return null
   }
 

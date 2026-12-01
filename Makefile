@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup dev cms site sync build preview check test typecheck hooks mailpit cms-reset cms-seed cms-fresh cms-set-host-admin test-blog test-blog-ci test-quiz docs-serve elements-serve
+.PHONY: help setup dev cms site sync build preview check test typecheck hooks mailpit cms-reset cms-seed cms-fresh cms-set-host-admin game-reset game-seed reset test-blog test-blog-ci test-quiz docs-serve elements-serve
 
 help:
 	@printf '%s\n' 'GNUverse — commands' '' \
@@ -13,6 +13,9 @@ help:
 		'  make cms-reset   Wipe the local CMS SQLite DB/media, then apply the demo seed' \
 		'  make cms-seed    Re-apply the local CMS demo seed without wiping' \
 		'  make cms-fresh   Alias of cms-reset (wipe, then seed)' \
+		'  make game-reset  Wipe the local game DB (rooms, murals, game profiles); stop make dev first' \
+		'  make game-seed   Seed demo murals painted by the CMS demo accounts (after cms-seed)' \
+		'  make reset       Full local reset: CMS DB + game DB, then both seeds' \
 		'  make cms-set-host-admin  Create/update host admin from HOST_ADMIN_* (prod-safe)' \
 		'  make site        Start only the site' \
 		'  make sync        Refresh local content from the CMS' \
@@ -56,6 +59,14 @@ cms-seed:
 	npm run cms:seed
 
 cms-fresh: cms-reset
+
+game-reset:
+	node --env-file-if-exists=.env.local scripts/reset-game-db.ts
+
+game-seed:
+	node --env-file-if-exists=.env.local scripts/seed-game-demo.ts
+
+reset: game-reset cms-reset game-seed
 
 cms-set-host-admin:
 	npm run cms:set-host-admin

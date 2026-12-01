@@ -64,3 +64,30 @@ export const readBody = async (
     fail(400, 'JSON inválido.')
   }
 }
+
+/** Binary payload (mural canvases). Gzipped when the client accepts it. */
+export const binary = (
+  res: ServerResponse,
+  bytes: Uint8Array,
+  extraHeaders: Record<string, string> = {},
+) => {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/octet-stream',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    ...extraHeaders,
+  }
+  const accepts = String(res.req?.headers['accept-encoding'] ?? '')
+  if (bytes.length >= GZIP_MIN_BYTES && /\bgzip\b/.test(accepts)) {
+    const vary = res.getHeader('Vary')
+    res.writeHead(200, {
+      ...headers,
+      'Content-Encoding': 'gzip',
+      Vary: vary ? `${vary}, Accept-Encoding` : 'Accept-Encoding',
+    })
+    res.end(gzipSync(bytes, { level: 4 }))
+    return
+  }
+  res.writeHead(200, headers)
+  res.end(bytes)
+}

@@ -21,6 +21,7 @@
   - [Chapter progression and cores](game/progression.md)
   - [Coins and map expansion](game/economy-expansion.md)
   - [Checkpoints and room decisions](game/checkpoints.md)
+  - [Mural (pixel art)](game/mural.md)
   - [Element recipes](game/elements.md)
   - [Code map](game/map.md)
   - [Local testing](game/local.md)
