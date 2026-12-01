@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import {
   deployAfterChange,
   deployAfterDelete,
+  deployAfterTeamChange,
+  deployAfterTeamDelete,
 } from '../cms/src/hooks/deploy-site.ts'
 
 test('publishing, editing, unpublishing and deleting quizzes request a static redeploy', async () => {
@@ -96,5 +98,60 @@ test('publishing requests GitHub Actions workflow_dispatch when GITHUB_DEPLOY_TO
     else process.env.GITHUB_DEPLOY_WORKFLOW = prevWorkflow
     if (prevRef === undefined) delete process.env.GITHUB_DEPLOY_REF
     else process.env.GITHUB_DEPLOY_REF = prevRef
+  }
+})
+
+test('team profile changes on /sobre/ trigger redeploy only when public fields change', async () => {
+  const prevHook = process.env.SITE_DEPLOY_HOOK_URL
+  const prevToken = process.env.GITHUB_DEPLOY_TOKEN
+  const originalFetch = globalThis.fetch
+  let dispatches = 0
+  const args = (doc: object, previousDoc?: object) => ({
+    doc,
+    previousDoc,
+    req: { context: {}, payload: { logger: { info() {}, error() {} } } },
+  })
+
+  try {
+    delete process.env.GITHUB_DEPLOY_TOKEN
+    process.env.SITE_DEPLOY_HOOK_URL = 'https://deploy.example.test/hook'
+    globalThis.fetch = async () => {
+      dispatches += 1
+      return new Response('ok')
+    }
+
+    // Non-team user editing avatar does NOT trigger redeploy.
+    await deployAfterTeamChange(
+      args({ showOnAbout: false, avatar: 2 }, { showOnAbout: false, avatar: 1 }) as never,
+    )
+    assert.equal(dispatches, 0)
+
+    // Team user toggling showOnAbout ON triggers redeploy.
+    await deployAfterTeamChange(
+      args({ showOnAbout: true, name: 'Dante' }, { showOnAbout: false, name: 'Dante' }) as never,
+    )
+    assert.equal(dispatches, 1)
+
+    // Team user changing avatar or bio triggers redeploy.
+    await deployAfterTeamChange(
+      args({ showOnAbout: true, name: 'Dante', avatar: { id: 9 } }, { showOnAbout: true, name: 'Dante', avatar: 8 }) as never,
+    )
+    assert.equal(dispatches, 2)
+
+    // Unrelated update (e.g. login / password) with identical public fields does NOT trigger redeploy.
+    await deployAfterTeamChange(
+      args({ showOnAbout: true, name: 'Dante', avatar: 9, aboutBio: 'hi' }, { showOnAbout: true, name: 'Dante', avatar: { id: 9 }, aboutBio: 'hi' }) as never,
+    )
+    assert.equal(dispatches, 2)
+
+    // Deleting a team user triggers redeploy.
+    await deployAfterTeamDelete(args({ showOnAbout: true }) as never)
+    assert.equal(dispatches, 3)
+  } finally {
+    globalThis.fetch = originalFetch
+    if (prevHook === undefined) delete process.env.SITE_DEPLOY_HOOK_URL
+    else process.env.SITE_DEPLOY_HOOK_URL = prevHook
+    if (prevToken === undefined) delete process.env.GITHUB_DEPLOY_TOKEN
+    else process.env.GITHUB_DEPLOY_TOKEN = prevToken
   }
 })
