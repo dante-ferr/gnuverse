@@ -136,11 +136,14 @@ function createFastTunnelSession(): StructurePlacementSession {
   return {
     push(cell) {
       if (entrance) {
+        if (cell.x === entrance.x && cell.y === entrance.y) {
+          exit = null
+          return false
+        }
         exit = cell
         return true
       }
       entrance = cell
-      markTunnelEntrance(cell)
       return true
     },
     previewBelts() {
@@ -162,12 +165,16 @@ function createFastTunnelSession(): StructurePlacementSession {
       return !entrance && !exit
     },
     finish() {
-      if (!entrance || !exit) return null
+      if (!entrance) return null
+      if (!exit) {
+        markTunnelEntrance(entrance)
+        return null
+      }
       const frame = getPlacementFrame()
       const facing = resolveTunnelFacing(entrance, exit, frame)
       const geom = tunnelPairGeometry(entrance, exit, facing, tunnelMaxGap())
-      clearTunnelPlacement()
       if (!geom.ok) return null
+      clearTunnelPlacement()
       return {
         structureId: 'fast_tunnel',
         payload: {
@@ -191,7 +198,8 @@ function fastTunnelHoverGhost(
   if (entrance) {
     const facing = resolveTunnelFacing(entrance, cell, frame)
     return {
-      machines: tunnelPreviewMachines(entrance, cell, frame),
+      machines: tunnelPreviewMachines(entrance,
+        entrance.x === cell.x && entrance.y === cell.y ? null : cell, frame),
       hintCells: validExitCells(entrance, facing),
     }
   }

@@ -119,6 +119,9 @@ export function PipelineScene({
   const frameRef = useRef(frame)
   const rulesRef = useRef(rules)
   const structureIdRef = useRef(structureId)
+  const touchToolRef = useRef(touchTool)
+  const lastInputWasTouch = useRef(false)
+  touchToolRef.current = touchTool
   const userIdRef = useRef(userId)
   const onSelectStructureRef = useRef(onSelectStructure)
   const originChunkRef = useRef<{ cx: number; cy: number } | null>(null)
@@ -230,8 +233,11 @@ export function PipelineScene({
     const timeMs = performance.now()
     syncPacketMotion(packetMotion.current, current, palette, timeMs, cellSize)
     const bounds = camera.visibleCellBounds(view.width, view.height, cellSize, 3)
+    // Navigation still needs the pointer for authorship and chunk contributions.
+    const showBuildPreview = !pan.current && !multiTouch.current &&
+      (!lastInputWasTouch.current || touchToolRef.current === 'build')
     const rotation =
-      !placement.current && !eraseStroke.current && userIdRef.current
+      showBuildPreview && !placement.current && !eraseStroke.current && userIdRef.current
         ? hoverRotation(structureIdRef.current, current, camera, lastPointer.current)
         : null
     const hidden = pendingRemovals.current
@@ -249,7 +255,7 @@ export function PipelineScene({
     )
     const strokePreview = placement.current?.previewBelts() ?? []
     const hoverGhost =
-      !placement.current && !eraseStroke.current && !rotation
+      showBuildPreview && !placement.current && !eraseStroke.current && !rotation
         ? hoverStructureGhost(structureIdRef.current, current, camera, lastPointer.current)
         : null
     const preview = [...strokePreview, ...(hoverGhost?.belts ?? [])]
@@ -397,7 +403,7 @@ export function PipelineScene({
         packetMotion.current,
       )
       const structureHints =
-        getStructure(structureIdRef.current)?.placementHints?.() ?? []
+        showBuildPreview ? (getStructure(structureIdRef.current)?.placementHints?.() ?? []) : []
       const hintCells = [
         ...structureHints,
         ...(hoverGhost?.hintCells ?? []),
@@ -982,6 +988,7 @@ export function PipelineScene({
         }}
         onPointerDown={(event) => {
           const touch = event.pointerType === 'touch'
+          if (touch || !pointers.current.size) lastInputWasTouch.current = touch
           if (touch) {
             event.currentTarget.setPointerCapture(event.pointerId)
             pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -1015,7 +1022,13 @@ export function PipelineScene({
             if (target) beginErase(event, target)
             return
           }
-          if (event.button === 0) beginPlace(event, localCell(event))
+          if (event.button === 0) {
+            if (touch) {
+              const view = viewSize.current
+              lastPointer.current = { x: event.clientX - view.left, y: event.clientY - view.top }
+            }
+            beginPlace(event, localCell(event))
+          }
         }}
         onPointerMove={(event) => {
           const view = viewSize.current
@@ -1037,6 +1050,7 @@ export function PipelineScene({
               return
             }
           } else if (event.pointerType === 'touch' || touches.size) return
+          lastInputWasTouch.current = event.pointerType === 'touch'
           lastPointer.current = { x: event.clientX - view.left, y: event.clientY - view.top }
           if (pan.current) {
             const dx = event.clientX - pan.current.x

@@ -79,3 +79,27 @@ test('number hotkeys follow placeable palette order', () => {
   assert.equal(hotkeyForStructureIndex(9), '0')
   assert.equal(hotkeyForStructureIndex(10), null)
 })
+
+test('both tunnels keep the first tap despite pointer movement within its cell', () => {
+  for (const id of ['tunnel', 'fast_tunnel']) {
+    const structure = getStructure(id)
+    assert.ok(structure)
+    const first = structure.createSession()
+    first.push({ x: 5, y: 5 })
+    first.push({ x: 5, y: 5 })
+    assert.equal(first.finish(), null)
+    const offAxis = structure.createSession()
+    offAxis.push({ x: 6, y: 6 })
+    assert.equal(offAxis.finish(), null)
+    const second = structure.createSession()
+    second.push({ x: 7, y: 5 })
+    assert.deepEqual(second.finish()?.payload, {
+      machineId: id,
+      entranceX: 5,
+      entranceY: 5,
+      exitX: 7,
+      exitY: 5,
+      facing: 'east',
+    })
+  }
+})
