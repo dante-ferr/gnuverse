@@ -1,8 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BLOG_PAGE_SIZE, type Article } from '@/lib/article-meta'
+import {
+  fetchBlogArticlesStats,
+  type ArticleStats,
+} from '@/lib/blog-interactions-client'
 import {
   filterAndSortArticles,
   promoteFeatured,
@@ -87,21 +91,81 @@ function ThumbnailFallback() {
   )
 }
 
-function ArticleMetadata({ article }: { article: Article }) {
+function HeartSmallIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8 13.7s-5.3-3.4-5.3-7.2A3.1 3.1 0 0 1 8 4.4a3.1 3.1 0 0 1 5.3 2.1c0 3.8-5.3 7.2-5.3 7.2Z" />
+    </svg>
+  )
+}
+
+function CommentSmallIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M13.5 8a5.2 5.2 0 0 1-5.5 5 5.6 5.6 0 0 1-2.4-.5L2.5 13.5l.8-2.6A4.9 4.9 0 0 1 2.5 8c0-2.8 2.5-5 5.5-5s5.5 2.2 5.5 5Z" />
+    </svg>
+  )
+}
+
+function ArticleMetadata({
+  article,
+  stats,
+}: {
+  article: Article
+  stats?: ArticleStats
+}) {
   const formattedDate = formatArticleDate(article.publishedAt)
   const hashtags = article.hashtags ?? []
 
   return (
     <div className="mt-auto pt-4">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">
-        <span>{article.author}</span>
-        {formattedDate && (
-          <>
-            <span aria-hidden="true">·</span>
-            <time dateTime={article.publishedAt} className="tabular-nums">
-              {formattedDate}
-            </time>
-          </>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-[var(--muted)]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>{article.author}</span>
+          {formattedDate && (
+            <>
+              <span aria-hidden="true">·</span>
+              <time dateTime={article.publishedAt} className="tabular-nums">
+                {formattedDate}
+              </time>
+            </>
+          )}
+        </div>
+
+        {stats && (
+          <div
+            className="inline-flex items-center gap-3 font-mono text-[11px] tabular-nums text-[var(--muted)]"
+            aria-label={`${stats.likesCount} ${stats.likesCount === 1 ? 'curtida' : 'curtidas'} e ${stats.commentsCount} ${stats.commentsCount === 1 ? 'comentário' : 'comentários'}`}
+          >
+            <span className="inline-flex items-center gap-1" title="Curtidas">
+              <HeartSmallIcon />
+              <span>{stats.likesCount}</span>
+            </span>
+            <span className="inline-flex items-center gap-1" title="Comentários">
+              <CommentSmallIcon />
+              <span>{stats.commentsCount}</span>
+            </span>
+          </div>
         )}
       </div>
 
@@ -132,6 +196,32 @@ export function BlogExplorer({
   const [sortOrder, setSortOrder] = useState<SortOrder>('recent')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [clientPage, setClientPage] = useState(1)
+  const [statsBySlug, setStatsBySlug] = useState<Record<string, ArticleStats> | null>(
+    null,
+  )
+
+  const articleSlugsKey = useMemo(
+    () => articles.map((article) => article.slug).join(','),
+    [articles],
+  )
+
+  useEffect(() => {
+    if (mode !== 'live' || !articleSlugsKey) {
+      setStatsBySlug(null)
+      return
+    }
+    let active = true
+    void fetchBlogArticlesStats(articleSlugsKey.split(','))
+      .then((stats) => {
+        if (active) setStatsBySlug(stats)
+      })
+      .catch(() => {
+        /* Fail silently when the CMS is offline. */
+      })
+    return () => {
+      active = false
+    }
+  }, [mode, articleSlugsKey])
 
   const isFiltered = hasActiveExplorerFilters({
     query,
@@ -294,7 +384,10 @@ export function BlogExplorer({
                   {featuredArticle.summary}
                 </p>
 
-                <ArticleMetadata article={featuredArticle} />
+                <ArticleMetadata
+                  article={featuredArticle}
+                  stats={statsBySlug?.[featuredArticle.slug]}
+                />
               </div>
             </article>
           )}
@@ -348,7 +441,10 @@ export function BlogExplorer({
                       {article.summary}
                     </p>
 
-                    <ArticleMetadata article={article} />
+                    <ArticleMetadata
+                      article={article}
+                      stats={statsBySlug?.[article.slug]}
+                    />
                   </div>
                 </article>
               ))}

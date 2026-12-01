@@ -126,6 +126,95 @@ function isDuplicateKeyError(error: unknown): boolean {
 
 export const blogInteractionEndpoints: Endpoint[] = [
   {
+    path: '/blog/articles/stats',
+    method: 'get',
+    handler: async (req) => {
+      const requestUrl = req.url ? new URL(req.url, 'http://localhost') : null
+      const rawSlugsParam = requestUrl?.searchParams.get('slugs') ?? ''
+      const requestedSlugs = Array.from(
+        new Set(
+          rawSlugsParam
+            .split(',')
+            .map((value) => value.trim())
+            .filter((value) => SLUG_PATTERN.test(value)),
+        ),
+      ).slice(0, 200)
+
+      if (rawSlugsParam.trim().length > 0 && requestedSlugs.length === 0) {
+        return Response.json(
+          { stats: {} },
+          { headers: { 'Cache-Control': 'no-store' } },
+        )
+      }
+
+      const articlesResult = await req.payload.find({
+        collection: 'articles',
+        overrideAccess: true,
+        depth: 0,
+        pagination: false,
+        select: { slug: true },
+        where: requestedSlugs.length
+          ? {
+              and: [
+                { _status: { equals: 'published' } },
+                { slug: { in: requestedSlugs } },
+              ],
+            }
+          : { _status: { equals: 'published' } },
+        req,
+      })
+
+      const slugByArticleId = new Map<string, string>()
+      const articleIds: Array<number | string> = []
+      const stats: Record<string, { likesCount: number; commentsCount: number }> = {}
+
+      for (const doc of articlesResult.docs) {
+        if (typeof doc.slug !== 'string' || !doc.slug) continue
+        slugByArticleId.set(String(doc.id), doc.slug)
+        articleIds.push(doc.id)
+        stats[doc.slug] = { likesCount: 0, commentsCount: 0 }
+      }
+
+      if (articleIds.length > 0) {
+        const [likesResult, commentsResult] = await Promise.all([
+          req.payload.find({
+            collection: 'article-likes',
+            overrideAccess: true,
+            depth: 0,
+            pagination: false,
+            select: { article: true },
+            where: { article: { in: articleIds } },
+            req,
+          }),
+          req.payload.find({
+            collection: 'article-comments',
+            overrideAccess: true,
+            depth: 0,
+            pagination: false,
+            select: { article: true },
+            where: { article: { in: articleIds } },
+            req,
+          }),
+        ])
+
+        for (const doc of likesResult.docs) {
+          const slug = slugByArticleId.get(getRelationId(doc.article))
+          if (slug && stats[slug]) stats[slug].likesCount += 1
+        }
+
+        for (const doc of commentsResult.docs) {
+          const slug = slugByArticleId.get(getRelationId(doc.article))
+          if (slug && stats[slug]) stats[slug].commentsCount += 1
+        }
+      }
+
+      return Response.json(
+        { stats },
+        { headers: { 'Cache-Control': 'no-store' } },
+      )
+    },
+  },
+  {
     path: '/blog/articles/:slug/interactions',
     method: 'get',
     handler: async (req) => {

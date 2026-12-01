@@ -25,6 +25,11 @@ export type ArticleInteractionsData = {
   comments: ArticleComment[]
 }
 
+export type ArticleStats = {
+  likesCount: number
+  commentsCount: number
+}
+
 function resolveMediaUrl(cmsUrl: string, rawUrl: string): string {
   try {
     return new URL(rawUrl, `${cmsUrl}/`).href
@@ -92,6 +97,45 @@ async function parseErrorMessage(response: Response, fallback: string): Promise<
     return (data as { error: string }).error
   }
   return fallback
+}
+
+export async function fetchBlogArticlesStats(
+  slugs: string[],
+): Promise<Record<string, ArticleStats>> {
+  const cmsUrl = resolveCmsBaseUrl()
+  if (!cmsUrl) return {}
+
+  const uniqueSlugs = Array.from(
+    new Set(slugs.map((value) => value.trim()).filter(Boolean)),
+  )
+  if (uniqueSlugs.length === 0) return {}
+
+  const url = new URL('/api/blog/articles/stats', `${cmsUrl}/`)
+  url.searchParams.set('slugs', uniqueSlugs.join(','))
+
+  const response = await fetch(url.href, {
+    signal: AbortSignal.timeout(15000),
+  })
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+
+  const data = (await response.json().catch(() => null)) as Record<string, unknown> | null
+  const rawStats =
+    data?.stats && typeof data.stats === 'object'
+      ? (data.stats as Record<string, unknown>)
+      : {}
+
+  const stats: Record<string, ArticleStats> = {}
+  for (const [slug, value] of Object.entries(rawStats)) {
+    if (!value || typeof value !== 'object') continue
+    const entry = value as Record<string, unknown>
+    stats[slug] = {
+      likesCount: typeof entry.likesCount === 'number' ? entry.likesCount : 0,
+      commentsCount: typeof entry.commentsCount === 'number' ? entry.commentsCount : 0,
+    }
+  }
+  return stats
 }
 
 export async function fetchArticleInteractions(
