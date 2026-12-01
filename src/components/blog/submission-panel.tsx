@@ -208,6 +208,9 @@ export function SubmissionPanel({
   const [cmsUrl, setCmsUrl] = useState<string | null | undefined>(undefined)
   const [isOpen, setIsOpen] = useState(standalone)
   const [session, setSession] = useState<BlogSession | null>(null)
+  const [sessionChecking, setSessionChecking] = useState(false)
+  const [sessionCheckError, setSessionCheckError] = useState('')
+  const [sessionRetryCount, setSessionRetryCount] = useState(0)
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
 
@@ -377,6 +380,8 @@ export function SubmissionPanel({
 
   useEffect(() => {
     if (!token || !cmsUrl) {
+      setSessionChecking(false)
+      setSessionCheckError('')
       if (!token) {
         setSession(null)
         setMyArticles([])
@@ -384,7 +389,10 @@ export function SubmissionPanel({
       return
     }
     let active = true
-    void (async () => {
+    setSessionChecking(true)
+    setSessionCheckError('')
+
+    const verifySession = async (attempt: number): Promise<void> => {
       try {
         const response = await fetch(`${cmsUrl}/api/users/me`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -394,21 +402,41 @@ export function SubmissionPanel({
         if (!active) return
         if (!response.ok || !data?.user) {
           if (response.status === 401 || response.ok) {
+            setSessionChecking(false)
             handleSessionExpired()
+            return
           }
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 1500))
+            if (active) return verifySession(1)
+            return
+          }
+          setSessionChecking(false)
+          setSessionCheckError(extractCmsErrorMessage(data, response.status))
           return
         }
         const cmsUser = data.user as CmsUser
         setSession({ token, user: cmsUser })
         setAuthError('')
-      } catch {
-        /* Mantém estado atual caso o serviço esteja temporariamente indisponível. */
+        setSessionCheckError('')
+        setSessionChecking(false)
+      } catch (cause) {
+        if (!active) return
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 1500))
+          if (active) return verifySession(1)
+          return
+        }
+        setSessionChecking(false)
+        setSessionCheckError(formatRequestFailure(cause))
       }
-    })()
+    }
+
+    void verifySession(0)
     return () => {
       active = false
     }
-  }, [cmsUrl, token, handleSessionExpired])
+  }, [cmsUrl, token, handleSessionExpired, sessionRetryCount])
 
   useEffect(() => {
     if (!BLOG_TEST_UI || autotestInitializedRef.current) return
@@ -1043,6 +1071,34 @@ export function SubmissionPanel({
                 O envio de artigos está indisponível neste ambiente no momento.
                 A leitura dos artigos publicados funciona normalmente.
               </p>
+            </div>
+          ) : !session && token && (sessionChecking || cmsUrl === undefined) ? (
+            <div className="mt-6 rounded-sm border border-[var(--line)] bg-[var(--background)] p-5">
+              <p className="text-sm leading-relaxed text-[var(--muted)]">
+                Verificando sua sessão no servidor editorial…
+              </p>
+            </div>
+          ) : !session && token && sessionCheckError ? (
+            <div className="mt-6 rounded-sm border border-[var(--line)] bg-[var(--background)] p-5">
+              <p className="text-sm leading-relaxed text-[var(--ink)]">
+                Você já está conectado, mas o servidor editorial (CMS) não
+                respondeu a tempo.
+              </p>
+              <p
+                role="alert"
+                className="mt-3 rounded-sm border border-[var(--secondary)] bg-[var(--secondary-soft)] p-3 text-sm text-[var(--ink)]"
+              >
+                {sessionCheckError}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSessionRetryCount((c) => c + 1)}
+                  className="cursor-pointer rounded-sm border border-[var(--accent)] bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--on-accent)] transition hover:bg-[var(--accent-hover)]"
+                >
+                  Tentar novamente
+                </button>
+              </div>
             </div>
           ) : !session ? (
             <div className="mt-6 rounded-sm border border-[var(--line)] bg-[var(--background)] p-5">
