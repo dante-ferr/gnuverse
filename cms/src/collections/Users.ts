@@ -3,6 +3,7 @@ import { adminField, canAccessCMS, isAdmin } from '../access'
 import { readRoleRegistry } from '../../../core/authz/manage-role-store.ts'
 import { emailVerificationEnabled } from '../email/settings'
 import { forgotPasswordEmailHTML, verificationEmailHTML } from '../email/auth-messages'
+import { deployAfterTeamChange, deployAfterTeamDelete } from '../hooks/deploy-site'
 import { USERNAME_PATTERN } from '../identity/username'
 
 const authExtras = emailVerificationEnabled
@@ -62,6 +63,8 @@ export const Users: CollectionConfig = {
       }
       return data
     }],
+    afterChange: [deployAfterTeamChange],
+    afterDelete: [deployAfterTeamDelete],
   },
   fields: [
     { name: 'name', label: 'Nome', type: 'text', required: true },

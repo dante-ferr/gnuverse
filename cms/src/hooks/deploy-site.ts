@@ -58,3 +58,39 @@ export const deployAfterDelete: CollectionAfterDeleteHook = async ({ doc, req })
   if (doc._status === 'published' || doc.status === 'published') await triggerDeploy(req)
   return doc
 }
+
+function relationId(value: unknown): string | number | null {
+  if (typeof value === 'string' || typeof value === 'number') return value
+  if (value && typeof value === 'object' && 'id' in value) {
+    const id = (value as { id?: unknown }).id
+    if (typeof id === 'string' || typeof id === 'number') return id
+  }
+  return null
+}
+
+function teamProfileChanged(
+  doc: Record<string, unknown>,
+  previousDoc?: Record<string, unknown>,
+): boolean {
+  if (!previousDoc) return Boolean(doc.showOnAbout)
+  return (
+    Boolean(doc.showOnAbout) !== Boolean(previousDoc.showOnAbout) ||
+    (doc.aboutOrder ?? null) !== (previousDoc.aboutOrder ?? null) ||
+    (doc.aboutBio ?? '') !== (previousDoc.aboutBio ?? '') ||
+    (doc.name ?? '') !== (previousDoc.name ?? '') ||
+    relationId(doc.avatar) !== relationId(previousDoc.avatar)
+  )
+}
+
+export const deployAfterTeamChange: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
+  const isOrWasOnAbout = Boolean(doc?.showOnAbout) || Boolean(previousDoc?.showOnAbout)
+  if (isOrWasOnAbout && teamProfileChanged(doc, previousDoc)) {
+    await triggerDeploy(req)
+  }
+  return doc
+}
+
+export const deployAfterTeamDelete: CollectionAfterDeleteHook = async ({ doc, req }) => {
+  if (doc?.showOnAbout) await triggerDeploy(req)
+  return doc
+}
