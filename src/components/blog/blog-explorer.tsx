@@ -233,8 +233,9 @@ export function BlogExplorer({
       filterAndSortArticles(articles, {
         query,
         sort: sortOrder,
+        statsBySlug,
       }),
-    [articles, query, sortOrder],
+    [articles, query, sortOrder, statsBySlug],
   )
 
   const useStaticLinks = Boolean(basePath) && !isFiltered
@@ -296,20 +297,21 @@ export function BlogExplorer({
 
         <div className="shrink-0">
           <label htmlFor="blog-sort-order" className="sr-only">
-            Ordenar por data
+            Ordenar artigos
           </label>
           <select
             id="blog-sort-order"
-            aria-label="Ordenar por data"
+            aria-label="Ordenar artigos"
             value={sortOrder}
             onChange={(e) => {
               setSortOrder(e.target.value as SortOrder)
               setClientPage(1)
             }}
-            className={controlClass}
+            className={`cursor-pointer ${controlClass}`}
           >
             <option value="recent">Data: Mais recentes</option>
             <option value="oldest">Data: Mais antigos</option>
+            <option value="most-liked">Mais curtidos</option>
           </select>
         </div>
 

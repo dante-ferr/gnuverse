@@ -1,11 +1,12 @@
 import { BLOG_PAGE_SIZE, type Article } from './article-meta.ts'
 
-export type SortOrder = 'recent' | 'oldest'
+export type SortOrder = 'recent' | 'oldest' | 'most-liked'
 export type ViewMode = 'grid' | 'list'
 
 export type BlogFilterOptions = {
   query: string
   sort: SortOrder
+  statsBySlug?: Record<string, { likesCount: number }> | null
 }
 
 export function normalizeSearchText(value: string): string {
@@ -62,6 +63,21 @@ export function filterAndSortArticles(
   options: BlogFilterOptions,
 ): Article[] {
   const filtered = articles.filter((article) => matchesQuery(article, options.query))
+
+  if (options.sort === 'most-liked' && options.statsBySlug) {
+    const stats = options.statsBySlug
+    return [...filtered].sort((a, b) => {
+      const likesA = stats[a.slug]?.likesCount ?? 0
+      const likesB = stats[b.slug]?.likesCount ?? 0
+      if (likesA !== likesB) return likesB - likesA
+      const msA = parseTimestamp(a.publishedAt)
+      const msB = parseTimestamp(b.publishedAt)
+      if (msA === null && msB === null) return 0
+      if (msA === null) return 1
+      if (msB === null) return -1
+      return msB - msA
+    })
+  }
 
   const hasAnyTimestamp = filtered.some(
     (article) => parseTimestamp(article.publishedAt) !== null,
