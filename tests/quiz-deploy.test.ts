@@ -40,3 +40,61 @@ test('publishing, editing, unpublishing and deleting quizzes request a static re
     else process.env.SITE_DEPLOY_HOOK_URL = previous
   }
 })
+
+test('publishing requests GitHub Actions workflow_dispatch when GITHUB_DEPLOY_TOKEN is configured', async () => {
+  const prevHook = process.env.SITE_DEPLOY_HOOK_URL
+  const prevToken = process.env.GITHUB_DEPLOY_TOKEN
+  const prevRepo = process.env.GITHUB_DEPLOY_REPO
+  const prevWorkflow = process.env.GITHUB_DEPLOY_WORKFLOW
+  const prevRef = process.env.GITHUB_DEPLOY_REF
+  const originalFetch = globalThis.fetch
+  const calls: Array<{ url: string; method?: string; auth?: string; body?: string }> = []
+
+  const args = (doc: object, context: Record<string, unknown> = {}) => ({
+    doc,
+    req: { context, payload: { logger: { info() {}, error() {} } } },
+  })
+
+  try {
+    delete process.env.SITE_DEPLOY_HOOK_URL
+    process.env.GITHUB_DEPLOY_TOKEN = 'ghp_test_token'
+    process.env.GITHUB_DEPLOY_REPO = 'dante-ferr/gnuverse'
+    process.env.GITHUB_DEPLOY_WORKFLOW = 'deploy-site.yml'
+    process.env.GITHUB_DEPLOY_REF = 'master'
+    globalThis.fetch = async (url, options) => {
+      const headers = (options?.headers ?? {}) as Record<string, string>
+      calls.push({
+        url: String(url),
+        method: options?.method,
+        auth: headers.Authorization,
+        body: typeof options?.body === 'string' ? options.body : undefined,
+      })
+      return new Response(null, { status: 204 })
+    }
+
+    await deployAfterChange(args({ _status: 'published' }, { skipSiteDeploy: true }) as never)
+    assert.equal(calls.length, 0)
+
+    await deployAfterChange(args({ _status: 'published' }) as never)
+    assert.equal(calls.length, 1)
+    assert.equal(
+      calls[0]?.url,
+      'https://api.github.com/repos/dante-ferr/gnuverse/actions/workflows/deploy-site.yml/dispatches',
+    )
+    assert.equal(calls[0]?.method, 'POST')
+    assert.equal(calls[0]?.auth, 'Bearer ghp_test_token')
+    assert.deepEqual(JSON.parse(calls[0]?.body ?? '{}'), { ref: 'master' })
+  } finally {
+    globalThis.fetch = originalFetch
+    if (prevHook === undefined) delete process.env.SITE_DEPLOY_HOOK_URL
+    else process.env.SITE_DEPLOY_HOOK_URL = prevHook
+    if (prevToken === undefined) delete process.env.GITHUB_DEPLOY_TOKEN
+    else process.env.GITHUB_DEPLOY_TOKEN = prevToken
+    if (prevRepo === undefined) delete process.env.GITHUB_DEPLOY_REPO
+    else process.env.GITHUB_DEPLOY_REPO = prevRepo
+    if (prevWorkflow === undefined) delete process.env.GITHUB_DEPLOY_WORKFLOW
+    else process.env.GITHUB_DEPLOY_WORKFLOW = prevWorkflow
+    if (prevRef === undefined) delete process.env.GITHUB_DEPLOY_REF
+    else process.env.GITHUB_DEPLOY_REF = prevRef
+  }
+})
