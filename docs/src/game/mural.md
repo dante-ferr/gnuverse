@@ -46,8 +46,17 @@ Painting a pixel with the color it already has is skipped and free. There is no
 cooldown: coins are the only limit. The coins are the same account wallet as
 Open Pipeline.
 
-On phones the room has two modes, **Mover** (drag pans, pinch zooms, tap shows
-who painted a pixel) and **Pintar** (drag stages pixels); phones start in Mover.
+Tools (sidebar panel with the Open Pipeline structure-list styling, and the bottom bar on phones), with hotkeys: **Lápis** `D`
+(stage pixels in the selected color), **Borracha** `E` (unstage a staged pixel, or
+stage blank over a painted one) **Balde** `F` (flood-fill the contiguous region
+under the cursor with the selected color, capped at `max_pixels_per_paint`) and **Mover** `M` (pan; holding `Shift` pans
+temporarily without changing the tool).
+**Desfazer** reverts the last stroke, including erased pixels. While the pointer
+is over the **Pintar** confirm button, staged pixel clusters get a moving dashed
+outline (one outline per touching cluster, not per pixel).
+
+On phones the room has Mover mode (drag pans, pinch zooms, tap shows
+who painted a pixel); phones start in Mover.
 On desktop, the mouse wheel zooms and the right or middle button pans in both
 modes. **Desfazer** removes the last staged stroke and **Limpar** removes all.
 

@@ -28,6 +28,13 @@ const pages: { id: SidebarPage; label: string }[] = [
   { id: 'decisoes', label: 'Decisões' },
 ]
 
+const toolList: { id: MuralTool; label: string; hotkey: string; iconSrc: string }[] = [
+  { id: 'pencil', label: 'Lápis', hotkey: 'D', iconSrc: '/mural/tool-pencil.svg' },
+  { id: 'eraser', label: 'Borracha', hotkey: 'E', iconSrc: '/mural/tool-eraser.svg' },
+  { id: 'bucket', label: 'Balde', hotkey: 'F', iconSrc: '/mural/tool-bucket.svg' },
+  { id: 'move', label: 'Mover', hotkey: 'M', iconSrc: '/mural/tool-move.svg' },
+]
+
 const formatNumber = (value: number) => new Intl.NumberFormat('pt-BR').format(value)
 
 function loginHrefHere() {
@@ -44,10 +51,15 @@ export function MuralRoom() {
   const live = useMuralRoom(session.api, roomId)
   const [page, setPage] = useState<SidebarPage>('mural')
   const [mobilePanel, setMobilePanel] = useState<'game' | 'chat' | null>(null)
-  const [tool, setTool] = useState<MuralTool>('paint')
+  const [selectedTool, setTool] = useState<MuralTool>('pencil')
+  const [shiftHeld, setShiftHeld] = useState(false)
+  // Holding Shift pans without changing the selected tool.
+  const tool: MuralTool = shiftHeld ? 'move' : selectedTool
   const [color, setColor] = useState(4)
   const [staged, setStaged] = useState<Map<number, number>>(() => new Map())
-  const strokes = useRef<number[][]>([])
+  const [highlightStaged, setHighlightStaged] = useState(false)
+  /** Per stroke: each touched pixel with its previous staged color (undefined = was not staged). */
+  const strokes = useRef<[number, number | undefined][][]>([])
   const [quote, setQuote] = useState<{ cost: number; overwritten: number; pixels: number } | null>(null)
   const [blame, setBlame] = useState<PixelBlame | null>(null)
   const [showCreate, setShowCreate] = useState(false)
@@ -63,6 +75,34 @@ export function MuralRoom() {
     setLoginHref(loginHrefHere())
     // Phones start in Mover so the first drag pans instead of staging pixels.
     if (window.matchMedia('(pointer: coarse)').matches) setTool('move')
+  }, [])
+
+  // Tool hotkeys; Shift is a hold-to-pan modifier.
+  useEffect(() => {
+    const editable = (target: EventTarget | null) =>
+      target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (editable(event.target)) return
+      if (event.key === 'Shift') {
+        setShiftHeld(true)
+        return
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
+      const match = toolList.find((item) => item.hotkey === event.key.toUpperCase())
+      if (match) setTool(match.id)
+    }
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === 'Shift') setShiftHeld(false)
+    }
+    const release = () => setShiftHeld(false)
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', release)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', release)
+    }
   }, [])
 
   useEffect(() => {
@@ -101,21 +141,30 @@ export function MuralRoom() {
         return
       }
       const next = new Map(stagedRef.current)
-      const added: number[] = []
+      const added: [number, number | undefined][] = []
+      const canvas = live.pixels.current
       for (const index of indices) {
-        if (!next.has(index) && next.size >= maxPixels) {
-          feedback.setNotice(`Limite de ${maxPixels} pixels por confirmação.`)
-          break
+        const before = next.get(index)
+        if (tool === 'eraser') {
+          // Erasing drops a staged pixel, or stages blank over a painted one.
+          if (before !== undefined) next.delete(index)
+          else if (canvas && canvas[index] !== 0) next.set(index, 0)
+          else continue
+        } else {
+          if (before === undefined && next.size >= maxPixels) {
+            feedback.setNotice(`Limite de ${maxPixels} pixels por confirmação.`)
+            break
+          }
+          next.set(index, color)
         }
-        next.set(index, color)
-        added.push(index)
+        added.push([index, before])
       }
       if (start || strokes.current.length === 0) strokes.current.push(added)
       else strokes.current.at(-1)!.push(...added)
       stagedRef.current = next
       setStaged(next)
     },
-    [color, maxPixels, session.user, feedback],
+    [color, tool, maxPixels, session.user, feedback, live.pixels],
   )
 
   const undoStroke = () => {
@@ -123,8 +172,10 @@ export function MuralRoom() {
     if (!last) return
     setStaged((current) => {
       const next = new Map(current)
-      for (const index of last) next.delete(index)
-      // Pixels staged again by an earlier stroke stay staged with that stroke's color.
+      for (const [index, before] of last.toReversed()) {
+        if (before === undefined) next.delete(index)
+        else next.set(index, before)
+      }
       return next
     })
   }
@@ -243,6 +294,10 @@ export function MuralRoom() {
       className={gameStyles.primary}
       disabled={feedback.busy || staged.size === 0 || cannotAfford}
       onClick={confirmPaint}
+      onPointerEnter={() => setHighlightStaged(true)}
+      onPointerLeave={() => setHighlightStaged(false)}
+      onFocus={() => setHighlightStaged(true)}
+      onBlur={() => setHighlightStaged(false)}
     >
       {staged.size === 0
         ? 'Pintar'
@@ -347,6 +402,8 @@ export function MuralRoom() {
               onHover={onHover}
               presence={live.presence}
               userId={session.user?.id ?? null}
+              maxPixels={maxPixels}
+              highlightStaged={highlightStaged}
             />
           ) : (
             <p className={styles.canvasLoading}>Carregando regras…</p>
@@ -383,7 +440,37 @@ export function MuralRoom() {
           <div className={gameStyles.sidebarPage} role="tabpanel">
             {page === 'mural' && rules ? (
               <section className={styles.paintPanel} aria-labelledby="mural-paint-heading">
-                <h2 id="mural-paint-heading">Cores</h2>
+                <h2 id="mural-paint-heading" className={gameStyles.sidebarSectionTitle}>
+                  Ferramentas
+                </h2>
+                <div className={gameStyles.structureList} role="list">
+                  {toolList.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={gameStyles.structureItem}
+                      role="listitem"
+                      aria-pressed={selectedTool === item.id}
+                      aria-keyshortcuts={item.hotkey}
+                      title={`${item.label} — ${item.hotkey}`}
+                      onClick={() => setTool(item.id)}
+                    >
+                      <kbd className={gameStyles.structureHotkey} aria-hidden>
+                        {item.hotkey}
+                      </kbd>
+                      <span
+                        className={gameStyles.structureIcon}
+                        style={{ maskImage: `url(${item.iconSrc})`, WebkitMaskImage: `url(${item.iconSrc})` }}
+                        aria-hidden
+                      />
+                      <span className={gameStyles.structureLabel}>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className={gameStyles.editModeHints}>
+                  <span>Segurar Shift ou botão do meio arrasta o mapa</span>
+                </p>
+                <h2 className={gameStyles.sidebarSectionTitle}>Cores</h2>
                 <div className={styles.palette} role="radiogroup" aria-label="Paleta">
                   {rules.palette.map((hex, index) => (
                     <button
@@ -396,7 +483,7 @@ export function MuralRoom() {
                       style={{ background: hex }}
                       onClick={() => {
                         setColor(index)
-                        setTool('paint')
+                        if (selectedTool === 'move') setTool('pencil')
                       }}
                     />
                   ))}
@@ -480,12 +567,11 @@ export function MuralRoom() {
         </aside>
         <div className={gameStyles.mobileRoomControls}>
           <div role="group" aria-label="Ferramentas de toque">
-            <button type="button" aria-pressed={tool === 'move'} onClick={() => setTool('move')}>
-              Mover
-            </button>
-            <button type="button" aria-pressed={tool === 'paint'} onClick={() => setTool('paint')}>
-              Pintar
-            </button>
+            {toolList.map((item) => (
+              <button key={item.id} type="button" aria-pressed={selectedTool === item.id} onClick={() => setTool(item.id)}>
+                {item.label}
+              </button>
+            ))}
           </div>
           <div role="group" aria-label="Painéis do mural">
             <button

@@ -4,7 +4,7 @@ import { useEffect, useRef, type MutableRefObject } from 'react'
 import type { CanvasPatchListener, PresencePlayer } from './use-mural-room'
 import styles from './mural.module.css'
 
-export type MuralTool = 'move' | 'paint'
+export type MuralTool = 'move' | 'pencil' | 'eraser' | 'bucket'
 
 type Props = {
   size: number
@@ -21,9 +21,49 @@ type Props = {
   onHover: (cell: { x: number; y: number } | null) => void
   presence: PresencePlayer[]
   userId: string | null
+  /** Pixels per confirmation; caps the bucket fill. */
+  maxPixels: number
+  /** When true, staged pixel clusters get a moving dashed outline. */
+  highlightStaged: boolean
 }
 
 type Camera = { x: number; y: number; scale: number }
+
+/**
+ * Boundary of the staged pixel set as merged straight segments in cell units
+ * (`[x0, y0, x1, y1]`). Touching pixels share one outline, so each cluster is
+ * outlined once instead of every pixel.
+ */
+function clusterOutline(staged: Map<number, number>, size: number): number[][] {
+  const horizontal: number[] = []
+  const vertical: number[] = []
+  for (const index of staged.keys()) {
+    const x = index % size
+    const y = Math.floor(index / size)
+    if (y === 0 || !staged.has(index - size)) horizontal.push(y * size + x)
+    if (y === size - 1 || !staged.has(index + size)) horizontal.push((y + 1) * size + x)
+    if (x === 0 || !staged.has(index - 1)) vertical.push(x * size + y)
+    if (x === size - 1 || !staged.has(index + 1)) vertical.push((x + 1) * size + y)
+  }
+  const segments: number[][] = []
+  const merge = (keys: number[], horizontalRuns: boolean) => {
+    keys.sort((a, b) => a - b)
+    let start = 0
+    for (let i = 0; i < keys.length; i++) {
+      const next = keys[i + 1]
+      if (next !== undefined && next === keys[i]! + 1 && Math.floor(next / size) === Math.floor(keys[i]! / size))
+        continue
+      const line = Math.floor(keys[start]! / size)
+      const from = keys[start]! % size
+      const to = (keys[i]! % size) + 1
+      segments.push(horizontalRuns ? [from, line, to, line] : [line, from, line, to])
+      start = i + 1
+    }
+  }
+  merge(horizontal, true)
+  merge(vertical, false)
+  return segments
+}
 
 const MIN_SCALE = 0.25
 const MAX_SCALE = 48
@@ -47,6 +87,8 @@ export function MuralCanvas({
   onHover,
   presence,
   userId,
+  maxPixels,
+  highlightStaged,
 }: Props) {
   const viewRef = useRef<HTMLCanvasElement>(null)
   const baseRef = useRef<HTMLCanvasElement | null>(null)
@@ -55,13 +97,13 @@ export function MuralCanvas({
   const dirty = useRef(true)
   const canvasReadyRef = useRef(canvasReady)
   canvasReadyRef.current = canvasReady
-  const props = useRef({ tool, color, staged, onStage, onHover, presence, userId, palette })
-  props.current = { tool, color, staged, onStage, onHover, presence, userId, palette }
+  const props = useRef({ tool, color, staged, onStage, onHover, presence, userId, palette, maxPixels, highlightStaged })
+  props.current = { tool, color, staged, onStage, onHover, presence, userId, palette, maxPixels, highlightStaged }
 
   // Staged pixels, presence and hover changes only need a redraw.
   useEffect(() => {
     dirty.current = true
-  }, [staged, presence, color, tool])
+  }, [staged, presence, color, tool, highlightStaged])
 
   // Base bitmap: full redraw on (re)load, single pixels on patches.
   useEffect(() => {
@@ -136,13 +178,16 @@ export function MuralCanvas({
     const sceneColor = css.getPropertyValue('--scene').trim() || '#16181b'
     const lineColor = css.getPropertyValue('--scene-line').trim() || '#2a2e33'
 
+    let outline: { staged: Map<number, number> | null; segments: number[][] } = { staged: null, segments: [] }
+
     const draw = () => {
       frame = requestAnimationFrame(draw)
+      if (props.current.highlightStaged && props.current.staged.size) dirty.current = true
       if (!dirty.current || !camera.current) return
       dirty.current = false
       const { x, y, scale } = camera.current
       const dpr = ratio()
-      const { staged: stagedNow, presence: players, userId: me, palette: colors } = props.current
+      const { staged: stagedNow, presence: players, userId: me, palette: colors, highlightStaged: marching } = props.current
       context.setTransform(dpr, 0, 0, dpr, 0, 0)
       context.fillStyle = sceneColor
       context.fillRect(0, 0, view.width / dpr, view.height / dpr)
@@ -180,7 +225,26 @@ export function MuralCanvas({
         context.fillRect(x + px * scale, y + py * scale, Math.max(scale, 1), Math.max(scale, 1))
       }
       // Staged pixels get a dashed outline so they read as "not painted yet".
-      if (stagedNow.size && scale >= 4) {
+      if (stagedNow.size && marching) {
+        if (outline.staged !== stagedNow) outline = { staged: stagedNow, segments: clusterOutline(stagedNow, size) }
+        const offset = performance.now() / 40
+        context.beginPath()
+        for (const [x0, y0, x1, y1] of outline.segments as [number, number, number, number][]) {
+          context.moveTo(x + x0 * scale, y + y0 * scale)
+          context.lineTo(x + x1 * scale, y + y1 * scale)
+        }
+        context.lineWidth = 2
+        context.setLineDash([6, 6])
+        context.strokeStyle = '#000000'
+        context.lineDashOffset = -offset
+        context.stroke()
+        context.strokeStyle = '#ffffff'
+        context.lineDashOffset = -offset - 6
+        context.stroke()
+        context.setLineDash([])
+        context.lineDashOffset = 0
+        context.lineWidth = 1
+      } else if (stagedNow.size && scale >= 4) {
         context.setLineDash([2, 2])
         context.strokeStyle = '#000000'
         for (const index of stagedNow.keys())
@@ -261,6 +325,36 @@ export function MuralCanvas({
       return out
     }
 
+    /** Flood fill (4-connected) over the staged-over-canvas image, capped at the paint limit. */
+    const fill = (from: { x: number; y: number }) => {
+      const data = pixels.current
+      const { staged: stagedNow, color: chosen, maxPixels: limit } = props.current
+      if (!data) return []
+      const colorAt = (index: number) => stagedNow.get(index) ?? data[index]!
+      const origin = from.y * size + from.x
+      const target = colorAt(origin)
+      if (target === chosen) return []
+      const seen = new Set<number>([origin])
+      const queue = [origin]
+      for (let head = 0; head < queue.length && queue.length < limit; head++) {
+        const index = queue[head]!
+        const x = index % size
+        const neighbours = [
+          x > 0 ? index - 1 : -1,
+          x < size - 1 ? index + 1 : -1,
+          index >= size ? index - size : -1,
+          index < size * (size - 1) ? index + size : -1,
+        ]
+        for (const next of neighbours) {
+          if (next < 0 || seen.has(next) || colorAt(next) !== target) continue
+          seen.add(next)
+          queue.push(next)
+          if (queue.length >= limit) break
+        }
+      }
+      return queue
+    }
+
     const pointers = new Map<number, { x: number; y: number }>()
     let gesture: { kind: 'pan'; moved: number } | { kind: 'paint'; last: { x: number; y: number } | null } | {
       kind: 'pinch'
@@ -293,6 +387,11 @@ export function MuralCanvas({
         return
       }
       const cell = cellAt(event.clientX, event.clientY)
+      if (props.current.tool === 'bucket') {
+        gesture = null
+        if (cell) props.current.onStage(fill(cell), true)
+        return
+      }
       gesture = { kind: 'paint', last: cell }
       if (cell) props.current.onStage([cell.y * size + cell.x], true)
     }

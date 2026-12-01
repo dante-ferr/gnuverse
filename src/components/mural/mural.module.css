@@ -20,6 +20,10 @@
   cursor: grab;
 }
 
+.canvas[data-tool='bucket'] {
+  cursor: cell;
+}
+
 .canvasLoading {
   position: absolute;
   inset: 0;
