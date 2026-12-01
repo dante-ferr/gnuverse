@@ -1,3 +1,4 @@
+import { can } from '../../core/authz/policy.ts'
 import { randomUUID } from 'node:crypto'
 import type { Member, MuralRoom, MuralSnapshot, Rules, User } from '../domain/types.ts'
 import { fail, integer, mode, text } from '../domain/validation.ts'
@@ -40,7 +41,7 @@ export class MuralCheckpointService implements RestoreTarget<MuralRoom, MuralSna
   recordSpend(room: MuralRoom, actorId: string, amount: number) {
     if (!Number.isInteger(amount) || amount < 1) return
     room.checkpointSpend = (room.checkpointSpend ?? 0) + amount
-    if (room.checkpointSpend < this.rules.mural.checkpointSpendCoins) return
+    if (room.checkpointSpend < this.rules.checkpoints.spendCoins) return
     const spent = room.checkpointSpend
     room.checkpointSpend = 0
     this.save(room, actorId, 'spend', `Checkpoint após ${spent} moedas gastas`)
@@ -103,7 +104,7 @@ export class MuralCheckpointService implements RestoreTarget<MuralRoom, MuralSna
     const rolling = room.snapshots.filter(
       (snapshot) => snapshot.kind !== 'created' && !pinned.has(snapshot.id),
     )
-    const excess = rolling.length - this.rules.mural.checkpointLimit
+    const excess = rolling.length - this.rules.checkpoints.limit
     if (excess <= 0) return
     const drop = new Set(rolling.slice(0, excess).map((snapshot) => snapshot.id))
     for (const snapshotId of drop) this.canvases.deleteSnapshot(room.id, snapshotId)
@@ -176,9 +177,9 @@ export class MuralService {
   create(user: User, body: Record<string, unknown>) {
     const murals = Object.values(this.store.state.murals)
     if (murals.length >= this.rules.mural.maxRooms) fail(409, 'Limite de murais atingido.')
-    const isAdmin = (user.roles ?? []).includes('admin')
+    const unlimited = can({ id: user.id, roles: user.roles ?? [] }, 'room:create:unlimited')
     if (
-      !isAdmin &&
+      !unlimited &&
       murals.filter((room) => room.creatorId === user.id).length >= this.rules.mural.maxRoomsPerCreator
     )
       fail(409, 'Você já criou o máximo de murais permitidos.')

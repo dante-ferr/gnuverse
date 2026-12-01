@@ -35,7 +35,7 @@ One room, starter **3×3** **sources** from `starter_source_ids` in `elements.to
 | Active core ports | Milestone-gated (e.g. 2 ports at start) | **All 12** inputs accept deliveries in v0.1 |
 | Machine art | Proposal: procedural for geometric visuals | Cell-fit body + “[” slots procedural; QuiverAI black-ink decor tinted darker than each body (`decor_darken_percent`) — [Decisions §9](../decisions.md#9-open-pipeline-machines) |
 | Collaborators | `localStorage` token option | **CMS accounts only**; `join` records nickname |
-| Building cost | Cheap, no coin gate | Per-structure prices in `[pipeline]`; half refund on your own delete — [economy-expansion.md](economy-expansion.md) |
+| Building cost | Cheap, no coin gate | Per-structure prices in `pipeline.toml`; half refund on your own delete — [economy-expansion.md](economy-expansion.md) |
 | Map / progression | Unique players unlock space | Pooled chunk funding; gradual seed gen; no collaborator unlock gate — [Decisions §11](../decisions.md#11-coins-and-chunk-expansion) |
 | Fail / victory | No crash; victory at 9 cores | **No fail state**; **no victory** (endless play, Pontuação keeps growing) — [progression.md](progression.md) |
 | Lobby ranking | Unspecified | Sortable by room **Pontuação** (`deliveries`) |
@@ -48,14 +48,14 @@ One room, starter **3×3** **sources** from `starter_source_ids` in `elements.to
 - **Server sim:** `game-server/pipeline/` — `Machine` / `SourceMachine` / `CoreMachine` / `BeltMachine` / `SplitterMachine` / `TunnelPortalMachine`, `Match`, `Movement`, `Routing`, `Emission`, `BeltEditor` / `MachineEditor` (no `StabilityMeter`).
 - **Splitter + tunnels:** 1×1 RR divisor and Factorio-style portal pairs (`tunnel_max_gap`); placeable in all rooms — 2026-11-19.
 - **Fast belt / fast tunnel:** `belt_speed_fast` subtick movement; palette **Esteira rápida** / **Túnel rápido** — 2026-11-20.
-- **Config:** [`pipeline.toml`](../game-server/config/pipeline.toml) (gameplay) + [`game.config.toml`](../game-server/config/game.config.toml) (server/lobby), loaded via [`pipeline/load-rules.ts`](../game-server/pipeline/load-rules.ts).
+- **Config:** [`pipeline.toml`](../game-server/config/pipeline.toml) (gameplay) + [`pipeline-presentation.toml`](../game-server/config/pipeline-presentation.toml) (art) + [`game.config.toml`](../game-server/config/game.config.toml) (global rules), loaded via [`pipeline/load-rules.ts`](../game-server/pipeline/load-rules.ts).
 - **HTTP:** `POST /api/rooms/:id/place`, `remove`, `join`, `chat`; SSE `frame` pushes `PipelineFrame`; SSE `chat` pushes room messages.
 - **Client:** `src/components/game/pipeline/` — canvas scene, painters, drag belts, pan/zoom; room at `/jogo/sala/` via `PipelineRoom` with sidebar chat + collaborators.
 
 - **Art:** dark grid / light machines; procedural bodies/slots + `color_outline`; decor SVGs tint to a darker tone of each body color (`decor_darken_percent`); `color_decor` is palette-only for future UI; screen-space circle resource = one filled disk (canvas outline); sidebar uses `resource-circle.svg` (single black fill); `decor_stroke_width` on thick decor strokes.
 - **Tests:** [`tests/pipeline-tick.test.ts`](../tests/pipeline-tick.test.ts), [`tests/pipeline-http.test.ts`](../tests/pipeline-http.test.ts), [`tests/pipeline-unlock-http.test.ts`](../tests/pipeline-unlock-http.test.ts).
 - **Unlock:** `game-server/pipeline/world/progression/unlock.ts` — demand milestones only (collaborator gate removed 2026-11-18); auto **0.1 → 0.2**; `POST /api/rooms/:id/advance` (admin).
-- **Chunk scaffolding:** `[pipeline]` `chunk_size` / `map_chunk_extent` / `chunk_cost_base` + `chunk_cost_step` (linear buy cost); edge-adjacent preview helpers in `world/chunks/coords.ts` + `tests/pipeline-chunks.test.ts` — 2026-11-18.
+- **Chunk scaffolding:** `pipeline.toml` `chunk_size` / `map_chunk_extent` / `chunk_cost_base` + `chunk_cost_step` (linear buy cost); edge-adjacent preview helpers in `world/chunks/coords.ts` + `tests/pipeline-chunks.test.ts` — 2026-11-18.
 - **Obscured preview chunks:** `world/chunks/match-layout.ts` + `Match`/frame `ownedChunks` / `previewChunks`; client dim overlay on preview; starter fire+water + outer circle sources — 2026-11-18.
 - **Chunk buy:** `POST /api/rooms/:id/buy-chunk` + `WalletService.spend`; client **Comprar** buttons on visible preview chunks — 2026-11-18.
 - **Moderation UI:** `pipeline-moderation.tsx` (sala, suspensão, BDFL).
@@ -96,7 +96,7 @@ game-server/pipeline/
   packets/           Packet (element id from catalog)
   world/             Match, frame, types; chunks/, placement/, tick/, edit/, progression/
   rules.ts           TypeScript mirror of TOML
-  load-rules.ts      pipeline.toml validation
+  load-rules.ts      pipeline TOML validation
 
 game-server/runtime/simulation-coordinator.ts   grid tick + SSE (no Matter)
 

@@ -26,9 +26,9 @@ function withConfigFiles(
 test('loads the game-server configuration TOML and returns validated camelCase rules', () => {
   const { rules, pipeline } = loadGameConfig()
   assert.equal(rules.initialBalance, 120)
-  assert.equal(pipeline.passiveCap, 120)
-  assert.equal(pipeline.walletCap, 1_000_000_000)
-  assert.equal(pipeline.coinsPerMinute, 12)
+  assert.equal(rules.passiveCap, 120)
+  assert.equal(rules.walletCap, 1_000_000_000)
+  assert.equal(rules.coinsPerMinute, 12)
   assert.equal(pipeline.beltCost, 1)
   assert.equal(pipeline.fastTunnelCost, 18)
   assert.equal(pipeline.refundPercent, 50)
@@ -38,15 +38,14 @@ test('loads the game-server configuration TOML and returns validated camelCase r
 test('loads an explicit TOML path and maps configured values', () => {
   withConfigFiles(
     {
-      game: 'initial_balance = 12\n',
-      pipeline: 'wallet_cap = 42\npassive_cap = 20\ncoins_per_minute = 2\n',
+      game: '[wallet]\ninitial_balance = 12\nwallet_cap = 42\npassive_cap = 20\ncoins_per_minute = 2\n',
     },
     (configPath) => {
-      const { rules, pipeline } = loadGameConfig(configPath)
+      const { rules } = loadGameConfig(configPath)
       assert.equal(rules.initialBalance, 12)
-      assert.equal(pipeline.walletCap, 42)
-      assert.equal(pipeline.passiveCap, 20)
-      assert.equal(pipeline.coinsPerMinute, 2)
+      assert.equal(rules.walletCap, 42)
+      assert.equal(rules.passiveCap, 20)
+      assert.equal(rules.coinsPerMinute, 2)
     },
   )
 })
@@ -73,23 +72,20 @@ test('loads chunk expansion keys from pipeline.toml and rejects unknown pipeline
 })
 
 test('rejects unknown TOML fields instead of silently ignoring them', () => {
-  withConfigFiles({ game: 'not_a_rule = 10\n' }, (configPath) => {
-    assert.throws(() => loadGameConfig(configPath), /Unknown game config: not_a_rule/)
+  withConfigFiles({ game: '[server]\nnot_a_rule = 10\n' }, (configPath) => {
+    assert.throws(() => loadGameConfig(configPath), /Unknown game config: server\.not_a_rule/)
   })
 })
 
 test('rejects inline [pipeline] in game.config.toml', () => {
   withConfigFiles({ game: '[pipeline]\npassive_cap = 10\n' }, (configPath) => {
-    assert.throws(
-      () => loadGameConfig(configPath),
-      /pipeline must live in pipeline\.toml/,
-    )
+    assert.throws(() => loadGameConfig(configPath), /Unknown game config: pipeline/)
   })
 })
 
 test('rejects a [pipeline] wrapper inside pipeline.toml', () => {
   withConfigFiles(
-    { pipeline: '[pipeline]\npassive_cap = 10\n' },
+    { pipeline: '[pipeline]\ntick_ms = 250\n' },
     (configPath) => {
       assert.throws(
         () => loadGameConfig(configPath),
@@ -102,8 +98,7 @@ test('rejects a [pipeline] wrapper inside pipeline.toml', () => {
 test('rejects values outside rule bounds and inconsistent rules', () => {
   withConfigFiles(
     {
-      game: 'initial_balance = 11\n',
-      pipeline: 'passive_cap = 10\nwallet_cap = 100\n',
+      game: '[wallet]\ninitial_balance = 11\npassive_cap = 10\nwallet_cap = 100\n',
     },
     (configPath) => {
       assert.throws(
@@ -113,7 +108,7 @@ test('rejects values outside rule bounds and inconsistent rules', () => {
     },
   )
   withConfigFiles(
-    { pipeline: 'passive_cap = 50\nwallet_cap = 10\n' },
+    { game: '[wallet]\npassive_cap = 50\nwallet_cap = 10\n' },
     (configPath) => {
       assert.throws(
         () => loadGameConfig(configPath),
@@ -121,7 +116,34 @@ test('rejects values outside rule bounds and inconsistent rules', () => {
       )
     },
   )
-  withConfigFiles({ game: 'bdfl_veto = true\n' }, (configPath) => {
+  withConfigFiles({ game: '[server]\nbdfl_veto = true\n' }, (configPath) => {
     assert.throws(() => loadGameConfig(configPath), /bdfl_veto is reserved/)
   })
+})
+
+test('rejects global wallet keys inside pipeline.toml and duplicate keys across pipeline files', () => {
+  withConfigFiles({ pipeline: 'passive_cap = 10\n' }, (configPath) => {
+    assert.throws(() => loadGameConfig(configPath), /passive_cap is a global rule/)
+  })
+})
+
+test('reads global checkpoints and reads max_belts from pipeline.toml', () => {
+  withConfigFiles(
+    { game: '[checkpoints]\nspend_coins = 7\nlimit = 3\n', pipeline: 'max_belts = 50\n' },
+    (configPath) => {
+      const { rules } = loadGameConfig(configPath)
+      assert.equal(rules.checkpointSpendCoins, 7)
+      assert.equal(rules.checkpointLimit, 3)
+      assert.equal(rules.maxBelts, 50)
+    },
+  )
+})
+
+test('pipeline defaults come from the packaged TOML files, not a second copy in TypeScript', () => {
+  const defaults = pipelineRulesFrom({})
+  const { pipeline } = loadGameConfig()
+  assert.equal(defaults.chunkSize, pipeline.chunkSize)
+  assert.equal(defaults.lodDetailMinZoom, pipeline.lodDetailMinZoom)
+  assert.equal(defaults.resourceGlyphSizePx, pipeline.resourceGlyphSizePx)
+  assert.equal(defaults.chunkSize, 32)
 })

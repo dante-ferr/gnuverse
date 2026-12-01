@@ -44,9 +44,9 @@ For local confirmation and password-recovery email, run `make mailpit` and open 
 | `GAME_PORT` / `GAME_HOST` | HTTP (default `3002` / `127.0.0.1`) |
 | `GAME_DB_PATH` | SQLite (default `.content/game.sqlite`) |
 | `GAME_ALLOWED_ORIGINS` | Browser origins |
-| `GAME_CONFIG_PATH` | Optional path to the entry TOML (`game.config.toml`); sibling `pipeline.toml` and `elements.toml` load from the same directory |
+| `GAME_CONFIG_PATH` | Optional path to the entry TOML (`game.config.toml`); siblings `pipeline.toml`, `pipeline-presentation.toml`, `mural.toml` and `elements.toml` load from the same directory |
 
-While `npm run game:dev` is running, edits to `game-server/config/pipeline.toml`, `game.config.toml`, or `elements.toml` (or the directory of `GAME_CONFIG_PATH`) hot-reload gameplay and presentation numbers—colors, tick interval, and related knobs—without restarting the server. Invalid TOML or validation errors are logged and ignored until the file is fixed; connected clients receive an update when a reload succeeds. Existing rooms keep the grid size they were created with; changing `grid_width` or `grid_height` affects new rooms only.
+While `npm run game:dev` is running, edits to `game.config.toml`, `pipeline.toml`, `pipeline-presentation.toml`, `mural.toml`, or `elements.toml` (or the directory of `GAME_CONFIG_PATH`) hot-reload gameplay and presentation numbers—colors, tick interval, and related knobs—without restarting the server. Invalid TOML or validation errors are logged and ignored until the file is fixed; connected clients receive an update when a reload succeeds. Existing rooms keep the grid size they were created with; changing `grid_width` or `grid_height` affects new rooms only.
 | `NEXT_PUBLIC_GAME_API_URL` | URL baked into the client |
 
 Include the site origin in `GAME_ALLOWED_ORIGINS`. On LAN: `GAME_HOST=0.0.0.0` and a reachable URL in `NEXT_PUBLIC_*`.
@@ -74,3 +74,15 @@ Single instance; `.writer-lock` beside the DB (do not delete while the server ru
 - `make reset` does both resets and both seeds. Game profiles are keyed by CMS
   user id (`cms:<id>`), so reset the game database whenever the CMS database is
   reset.
+
+### Config file ownership
+
+| File | Owns |
+|------|------|
+| `game.config.toml` | Global rules shared by every game, as `[server]`, `[moderation]`, `[chat]`, `[wallet]`, `[rewards]`, `[checkpoints]` |
+| `pipeline.toml` | Open Pipeline gameplay: tick, grid, belts and tunnels, `max_belts`, chunks, prices, refunds, cores |
+| `pipeline-presentation.toml` | Open Pipeline client art: colors, camera, LOD, glyphs, gears, slot brackets |
+| `elements.toml` | Element catalog, chapters, machines, starters |
+| `mural.toml` | Mural canvas, prices, palette, room caps |
+
+Packaged `pipeline*.toml` files are also the loader defaults, so a partial file (tests, `GAME_CONFIG_PATH` overrides) inherits the shipped values. A key lives in exactly one file; global keys such as `passive_cap` in a pipeline file are rejected.

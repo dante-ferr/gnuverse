@@ -21,7 +21,7 @@ type Props = {
   rules: PipelineRules | null
   /** API prefix for room routes (default Open Pipeline rooms). */
   apiBase?: string
-  /** Overrides rules.checkpointSpendCoins for the checkpoint meter. */
+  /** Checkpoint meter threshold (`rules.checkpoints.spendCoins`). */
   checkpointSpendCoins?: number
   renderCheckpointPreview?: (checkpoint: Checkpoint) => React.ReactNode
   busy?: boolean
@@ -75,7 +75,7 @@ export function RoomDecisions({
   const settingsChanged =
     rulesDraft.restoreByMajority !== governance.restoreByMajority ||
     rulesDraft.banByMajority !== governance.banByMajority
-  const threshold = checkpointSpendCoins ?? rules?.checkpointSpendCoins ?? 0
+  const threshold = checkpointSpendCoins ?? 0
   const spent = Math.min(governance.checkpointSpend, threshold)
 
   const send = async (path: string, body: Record<string, unknown>, fallback: string) => {

@@ -7,8 +7,6 @@ export type MuralRules = {
   pixelCost: number
   overwriteCost: number
   maxPixelsPerPaint: number
-  checkpointSpendCoins: number
-  checkpointLimit: number
   thumbnailSize: number
   palette: string[]
 }

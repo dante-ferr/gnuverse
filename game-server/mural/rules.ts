@@ -4,8 +4,6 @@ export type MuralRules = {
   pixelCost: number
   overwriteCost: number
   maxPixelsPerPaint: number
-  checkpointSpendCoins: number
-  checkpointLimit: number
   maxRooms: number
   maxRoomsPerCreator: number
   thumbnailSize: number
@@ -18,8 +16,6 @@ const integers = {
   pixel_cost: { key: 'pixelCost', min: 0, max: 1_000_000, fallback: 1 },
   overwrite_cost: { key: 'overwriteCost', min: 0, max: 1_000_000, fallback: 3 },
   max_pixels_per_paint: { key: 'maxPixelsPerPaint', min: 1, max: 4096, fallback: 256 },
-  checkpoint_spend_coins: { key: 'checkpointSpendCoins', min: 1, max: 1_000_000_000, fallback: 200 },
-  checkpoint_limit: { key: 'checkpointLimit', min: 1, max: 1000, fallback: 20 },
   max_rooms: { key: 'maxRooms', min: 1, max: 10_000, fallback: 50 },
   max_rooms_per_creator: { key: 'maxRoomsPerCreator', min: 1, max: 10_000, fallback: 3 },
   thumbnail_size: { key: 'thumbnailSize', min: 8, max: 512, fallback: 128 },

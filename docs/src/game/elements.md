@@ -8,10 +8,10 @@ Open Pipeline packets are **elements** defined in TOML under `game-server/config
 - Optional extras: any `*.toml` under `game-server/config/elements/`
 - Shared loader: `game-server/pipeline/elements/load-catalog.mjs` (also used by the game-server `rules.elements` payload)
 - Globals in TOML: `max_tier`, `retain_prior_demands`, `default_rate_per_minute`, `default_source_rate_per_minute`, `default_glyph_size_px`, `default_stroke`, `default_demand_required`, `escalation_ratio`, `score_effort_factor`, `starter_source_ids`
-- `[[machines]]` (`color`, `decor` under `public/pipeline/` like element glyphs; `default_rate_per_minute`; core/source body colors stay in `[pipeline]`), `[[chapters]]` (`max_new_bases`, `required_multiplier`), `[preview]` layout sizes
+- `[[machines]]` (`color`, `decor` under `public/pipeline/` like element glyphs; `default_rate_per_minute`; core/source body colors stay in `pipeline.toml`), `[[chapters]]` (`max_new_bases`, `required_multiplier`), `[preview]` layout sizes
 - Per element: `fill` / `stroke` / `glyph` / `family` / `sort_key`; bases add optional `source_rate_per_minute` and `source_spawn_chance_percent` (omit to inherit `default_source_rate_per_minute`); crafts add `machine`, optional `rate_per_minute` (omit to use the machine default)
-- Sim converts authored rates with period ms = 60 000 ÷ rate and ticks = max(1, round(period ms ÷ `tick_ms` from `[pipeline]`))
-- Interim v0.1 **circle** delivery quota uses `default_demand_required`, not a `[pipeline]` key
+- Sim converts authored rates with period ms = 60 000 ÷ rate and ticks = max(1, round(period ms ÷ `tick_ms` from `pipeline.toml`))
+- Interim v0.1 **circle** delivery quota uses `default_demand_required`, not a `pipeline.toml` key
 - Crafted rows: `inputs` length **2 or 3**; `outputs` defaults to `[id]`, or two ids for dual products
 - Co-products: `coproduct_of = "primary_id"` (no `inputs`); must appear in the primary `outputs`
 - Tier rule: `tier = 1 + max(tier(inputs))`

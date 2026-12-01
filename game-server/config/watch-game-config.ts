@@ -5,11 +5,11 @@ import type { LoadedGameConfig } from './load-game-config.ts'
 
 const DEBOUNCE_MS = 125
 
-const SIBLING_CONFIG_FILES = new Set(['pipeline.toml', 'elements.toml', 'mural.toml'])
+const SIBLING_CONFIG_FILES = new Set(['pipeline.toml', 'pipeline-presentation.toml', 'elements.toml', 'mural.toml'])
 
 /**
- * Watches the config directory for `game.config.toml`, sibling `pipeline.toml`
- * and `elements.toml`, plus optional `elements/`. Calls `onChange` after each
+ * Watches the config directory for `game.config.toml`, sibling `pipeline.toml`,
+ * `pipeline-presentation.toml`, `mural.toml` and `elements.toml`, plus optional `elements/`. Calls `onChange` after each
  * successful reload.
  *
  * Watches the directory (not individual inodes) so editor atomic saves

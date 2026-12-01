@@ -10,6 +10,19 @@ import { muralRulesFrom, type MuralRules } from '../mural/rules.ts'
 export type GameRules = {
   initialBalance: number
   actionCooldownMs: number
+  /** Passive income stops at this balance. Refunds may sit above it. */
+  passiveCap: number
+  /** Absolute wallet maximum. */
+  walletCap: number
+  coinsPerMinute: number
+  rewardArticleReadCoins: number
+  rewardArticleMinReadSeconds: number
+  rewardQuizCorrectCoins: number
+  rewardQuizPerfectBonusCoins: number
+  /** Coins spent in a room since the last checkpoint that trigger a new one. */
+  checkpointSpendCoins: number
+  /** Spend checkpoints kept per room (plus the room-creation one). */
+  checkpointLimit: number
   minContributions: number
   banDurationMs: number
   maxBelts: number
@@ -29,123 +42,144 @@ export type LoadedGameConfig = {
   mural: MuralRules
 }
 
-const economyDefaults = {
-  initial_balance: 120,
-  action_cooldown_ms: 0,
-  min_contributions: 10,
-  ban_duration_ms: 600_000,
-  max_belts: 200,
-  max_rooms: 200,
-  max_rooms_per_creator: 3,
-  session_duration_ms: 604_800_000,
-  chat_message_max_length: 280,
-  chat_history_limit: 100,
-  chat_cooldown_ms: 1000,
-  prototype: true,
-  bdfl_veto: false,
-} satisfies Record<string, number | boolean>
-
-const economyMappings = {
-  initial_balance: 'initialBalance',
-  action_cooldown_ms: 'actionCooldownMs',
-  min_contributions: 'minContributions',
-  ban_duration_ms: 'banDurationMs',
-  max_belts: 'maxBelts',
-  max_rooms: 'maxRooms',
-  max_rooms_per_creator: 'maxRoomsPerCreator',
-  session_duration_ms: 'sessionDurationMs',
-  chat_message_max_length: 'chatMessageMaxLength',
-  chat_history_limit: 'chatHistoryLimit',
-  chat_cooldown_ms: 'chatCooldownMs',
-  prototype: 'prototype',
-  bdfl_veto: 'bdflVeto',
-} as const
-
-const economyIntegerRules: Record<string, { min: number; max: number }> = {
-  initial_balance: { min: 0, max: 1_000_000_000_000 },
-  action_cooldown_ms: { min: 0, max: 86_400_000 },
-  min_contributions: { min: 1, max: 1_000_000 },
-  ban_duration_ms: { min: 1_000, max: 31_536_000_000 },
-  max_belts: { min: 1, max: 500 },
-  max_rooms: { min: 1, max: 100_000 },
-  max_rooms_per_creator: { min: 1, max: 100_000 },
-  session_duration_ms: { min: 60_000, max: 31_536_000_000 },
-  chat_message_max_length: { min: 1, max: 2000 },
-  chat_history_limit: { min: 10, max: 500 },
-  chat_cooldown_ms: { min: 0, max: 60_000 },
+/**
+ * `game.config.toml` layout: `[table].key` -> `GameRules` field, default and bounds.
+ * `[wallet]`, `[rewards]` and `[checkpoints]` are global and live on the top-level `Rules`.
+ */
+type Spec = { key: string; fallback: number | boolean; min?: number; max?: number }
+const globalSchema: Record<string, Record<string, Spec>> = {
+  server: {
+    max_rooms: { key: 'maxRooms', fallback: 200, min: 1, max: 100_000 },
+    max_rooms_per_creator: { key: 'maxRoomsPerCreator', fallback: 3, min: 1, max: 100_000 },
+    session_duration_ms: { key: 'sessionDurationMs', fallback: 604_800_000, min: 60_000, max: 31_536_000_000 },
+    prototype: { key: 'prototype', fallback: true },
+    bdfl_veto: { key: 'bdflVeto', fallback: false },
+  },
+  moderation: {
+    min_contributions: { key: 'minContributions', fallback: 10, min: 1, max: 1_000_000 },
+    ban_duration_ms: { key: 'banDurationMs', fallback: 600_000, min: 1_000, max: 31_536_000_000 },
+  },
+  chat: {
+    message_max_length: { key: 'chatMessageMaxLength', fallback: 280, min: 1, max: 2000 },
+    history_limit: { key: 'chatHistoryLimit', fallback: 100, min: 10, max: 500 },
+    cooldown_ms: { key: 'chatCooldownMs', fallback: 1000, min: 0, max: 60_000 },
+  },
+  wallet: {
+    initial_balance: { key: 'initialBalance', fallback: 120, min: 0, max: 1_000_000_000_000 },
+    action_cooldown_ms: { key: 'actionCooldownMs', fallback: 0, min: 0, max: 86_400_000 },
+    passive_cap: { key: 'passiveCap', fallback: 120, min: 1, max: 1_000_000_000_000 },
+    wallet_cap: { key: 'walletCap', fallback: 1_000_000_000, min: 1, max: 1_000_000_000_000 },
+    coins_per_minute: { key: 'coinsPerMinute', fallback: 12, min: 1, max: 60 },
+  },
+  rewards: {
+    article_read_coins: { key: 'rewardArticleReadCoins', fallback: 75, min: 0, max: 1_000_000 },
+    article_min_read_seconds: { key: 'rewardArticleMinReadSeconds', fallback: 45, min: 0, max: 3600 },
+    quiz_correct_coins: { key: 'rewardQuizCorrectCoins', fallback: 30, min: 0, max: 1_000_000 },
+    quiz_perfect_bonus_coins: { key: 'rewardQuizPerfectBonusCoins', fallback: 60, min: 0, max: 1_000_000 },
+  },
+  checkpoints: {
+    spend_coins: { key: 'checkpointSpendCoins', fallback: 200, min: 1, max: 1_000_000_000 },
+    limit: { key: 'checkpointLimit', fallback: 20, min: 1, max: 200 },
+  },
 }
 
-const economyKeys = Object.keys(economyDefaults) as (keyof typeof economyDefaults)[]
-const knownKeys = new Set<string>([...economyKeys])
+/** Keys that belong in game.config.toml and must not appear in the per-game files. */
+const globalOnlyKeys = new Set([
+  'passive_cap',
+  'wallet_cap',
+  'coins_per_minute',
+  'reward_article_read_coins',
+  'reward_article_min_read_seconds',
+  'reward_quiz_correct_coins',
+  'reward_quiz_perfect_bonus_coins',
+  'checkpoint_spend_coins',
+  'checkpoint_limit',
+])
 
 let cached: LoadedGameConfig | null = null
 
-function validateEconomy(values: Record<string, unknown>): GameRules {
-  const result: Record<string, unknown> = {}
-  for (const key of economyKeys) {
-    const value = values[key] ?? economyDefaults[key]
-    const range = economyIntegerRules[key]
-    if (range) {
-      if (
-        typeof value !== 'number' ||
-        !Number.isSafeInteger(value) ||
-        value < range.min ||
-        value > range.max
-      ) {
-        throw new Error(
-          `${key} must be an integer between ${range.min} and ${range.max}`,
-        )
-      }
-    } else if (key === 'prototype' || key === 'bdfl_veto') {
-      if (typeof value !== 'boolean')
-        throw new Error(`${key} must be a boolean`)
-    }
-    result[economyMappings[key as keyof typeof economyMappings]] = value
+function validateGlobal(contents: Record<string, unknown>): GameRules {
+  for (const table of Object.keys(contents)) {
+    if (!(table in globalSchema)) throw new Error(`Unknown game config: ${table}`)
   }
-  const rules = result as GameRules
+  const flat: Record<string, unknown> = {}
+  for (const [table, specs] of Object.entries(globalSchema)) {
+    const values = contents[table] ?? {}
+    if (typeof values !== 'object' || Array.isArray(values))
+      throw new Error(`game.config.toml: [${table}] must be a table`)
+    const given = values as Record<string, unknown>
+    for (const key of Object.keys(given)) {
+      if (!(key in specs)) throw new Error(`Unknown game config: ${table}.${key}`)
+    }
+    for (const [tomlKey, spec] of Object.entries(specs)) {
+      const value = given[tomlKey] ?? spec.fallback
+      const name = `${table}.${tomlKey}`
+      if (typeof spec.fallback === 'boolean') {
+        if (typeof value !== 'boolean') throw new Error(`${name} must be a boolean`)
+      } else if (spec.min !== undefined && spec.max !== undefined) {
+        if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < spec.min || value > spec.max)
+          throw new Error(`${name} must be an integer between ${spec.min} and ${spec.max}`)
+      } else if (typeof value !== 'number') {
+        throw new Error(`${name} must be a number`)
+      }
+      flat[spec.key] = value
+    }
+  }
+  flat.maxBelts = 200 // Overridden by max_belts in pipeline.toml
+  const rules = flat as unknown as GameRules
   if (rules.bdflVeto) {
     throw new Error('bdfl_veto is reserved and cannot be enabled in this version')
+  }
+  if (rules.passiveCap > rules.walletCap) {
+    throw new Error('passive_cap must not exceed wallet_cap')
+  }
+  if (rules.initialBalance > rules.passiveCap) {
+    throw new Error('initial_balance must not exceed passive_cap')
   }
   return rules
 }
 
-/** Sibling `pipeline.toml` uses flat keys only (no `[pipeline]` wrapper). */
-function readSiblingPipelineTable(configAbsolutePath: string): Record<string, unknown> {
-  const siblingPath = path.join(path.dirname(configAbsolutePath), 'pipeline.toml')
-  if (!existsSync(siblingPath)) return {}
-  const parsed = parse(readFileSync(siblingPath, 'utf8')) as Record<string, unknown>
-  if ('pipeline' in parsed) {
-    throw new Error('pipeline.toml: use flat keys, not a [pipeline] table')
-  }
-  return parsed
-}
-
-/** Sibling `mural.toml` (flat keys). Missing file means defaults. */
-function readSiblingMuralTable(configAbsolutePath: string): Record<string, unknown> {
-  const siblingPath = path.join(path.dirname(configAbsolutePath), 'mural.toml')
+/** Reads an optional sibling TOML next to `game.config.toml`. Missing file means empty. */
+function readSiblingTable(configAbsolutePath: string, name: string): Record<string, unknown> {
+  const siblingPath = path.join(path.dirname(configAbsolutePath), name)
   if (!existsSync(siblingPath)) return {}
   return parse(readFileSync(siblingPath, 'utf8')) as Record<string, unknown>
+}
+
+/** Merges `pipeline.toml` (gameplay) with `pipeline-presentation.toml`; flat keys, no duplicates. */
+function readPipelineTable(configAbsolutePath: string): Record<string, unknown> {
+  const tables = ['pipeline.toml', 'pipeline-presentation.toml'].map((name) => {
+    const table = readSiblingTable(configAbsolutePath, name)
+    if ('pipeline' in table) throw new Error(`${name}: use flat keys, not a [pipeline] table`)
+    for (const key of Object.keys(table)) {
+      if (globalOnlyKeys.has(key))
+        throw new Error(`${name}: ${key} is a global rule; move it to game.config.toml`)
+    }
+    return [name, table] as const
+  })
+  const merged: Record<string, unknown> = {}
+  for (const [name, table] of tables) {
+    for (const [key, value] of Object.entries(table)) {
+      if (key in merged) throw new Error(`${name}: ${key} is already defined in the other pipeline file`)
+      merged[key] = value
+    }
+  }
+  return merged
 }
 
 function parseConfig(
   contents: Record<string, unknown>,
   configAbsolutePath: string,
 ): LoadedGameConfig {
-  if (contents.pipeline !== undefined) {
-    throw new Error(
-      'pipeline must live in pipeline.toml; remove the [pipeline] table from game.config.toml',
-    )
+  const rules = validateGlobal(contents)
+  const { max_belts: maxBelts, ...pipelineTable } = readPipelineTable(configAbsolutePath)
+  if (maxBelts !== undefined) {
+    if (typeof maxBelts !== 'number' || !Number.isSafeInteger(maxBelts) || maxBelts < 1 || maxBelts > 500)
+      throw new Error('max_belts must be an integer between 1 and 500')
+    rules.maxBelts = maxBelts
   }
-  for (const key of Object.keys(contents)) {
-    if (!knownKeys.has(key))
-      throw new Error(`Unknown game config: ${key}`)
-  }
-  const rules = validateEconomy(contents)
-  const pipeline = pipelineRulesFrom(readSiblingPipelineTable(configAbsolutePath))
-  if (rules.initialBalance > pipeline.passiveCap) {
-    throw new Error('initial_balance must not exceed passive_cap')
-  }
-  const mural = muralRulesFrom(readSiblingMuralTable(configAbsolutePath))
+  const pipeline = pipelineRulesFrom(pipelineTable)
+  const mural = muralRulesFrom(readSiblingTable(configAbsolutePath, 'mural.toml'))
   return { rules, pipeline, mural }
 }
 
@@ -195,6 +229,19 @@ export function loadGameConfig(configPath?: string): LoadedGameConfig {
   return config
 }
 
+export function rewardsFrom(rules: GameRules): Rules['rewards'] {
+  return {
+    articleReadCoins: rules.rewardArticleReadCoins,
+    articleMinReadSeconds: rules.rewardArticleMinReadSeconds,
+    quizCorrectCoins: rules.rewardQuizCorrectCoins,
+    quizPerfectBonusCoins: rules.rewardQuizPerfectBonusCoins,
+  }
+}
+
+export function checkpointsFrom(rules: GameRules): Rules['checkpoints'] {
+  return { spendCoins: rules.checkpointSpendCoins, limit: rules.checkpointLimit }
+}
+
 /** Copies a reloaded TOML snapshot into the live server rules object. */
 export function applyLoadedGameConfig(rules: Rules, loaded: LoadedGameConfig): void {
   const pipeline = rules.pipeline as unknown as Record<string, unknown>
@@ -202,9 +249,13 @@ export function applyLoadedGameConfig(rules: Rules, loaded: LoadedGameConfig): v
   Object.assign(rules.pipeline, loaded.pipeline)
   // Canvas size is fixed once canvases exist; keep the running value.
   Object.assign(rules.mural, { ...loaded.mural, canvasSize: rules.mural.canvasSize })
-  rules.cap = loaded.pipeline.walletCap
+  rules.cap = loaded.rules.walletCap
+  rules.passiveCap = loaded.rules.passiveCap
+  rules.coinsPerMinute = loaded.rules.coinsPerMinute
+  Object.assign(rules.rewards, rewardsFrom(loaded.rules))
+  Object.assign(rules.checkpoints, checkpointsFrom(loaded.rules))
   rules.initialBalance = loaded.rules.initialBalance
-  rules.intervalMs = Math.max(1, Math.round(60_000 / loaded.pipeline.coinsPerMinute))
+  rules.intervalMs = Math.max(1, Math.round(60_000 / loaded.rules.coinsPerMinute))
   rules.cooldownMs = loaded.rules.actionCooldownMs
   rules.minContributions = loaded.rules.minContributions
   rules.maxBelts = loaded.rules.maxBelts

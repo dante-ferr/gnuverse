@@ -10,15 +10,15 @@ const SIZE = 64
 const THUMB = 8
 const rules = {
   initialBalance: 50,
-  pipeline: { passiveCap: 50, walletCap: 1_000_000 },
+  passiveCap: 50,
+  cap: 1_000_000,
+  checkpoints: { spendCoins: 5, limit: 2 },
   mural: {
     canvasSize: SIZE,
     thumbnailSize: THUMB,
     pixelCost: 1,
     overwriteCost: 3,
     maxPixelsPerPaint: 16,
-    checkpointSpendCoins: 5,
-    checkpointLimit: 2,
   },
 }
 

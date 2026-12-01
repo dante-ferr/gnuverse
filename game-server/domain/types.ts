@@ -9,6 +9,18 @@ export type Rules = {
   cap: number
   initialBalance: number
   intervalMs: number
+  /** Passive income stops at this balance. Refunds may sit above it. */
+  passiveCap: number
+  coinsPerMinute: number
+  /** Learning rewards (separate reward wallet). */
+  rewards: {
+    articleReadCoins: number
+    articleMinReadSeconds: number
+    quizCorrectCoins: number
+    quizPerfectBonusCoins: number
+  }
+  /** Factory checkpoints, shared by Pipeline and Mural. */
+  checkpoints: { spendCoins: number; limit: number }
   cooldownMs: number
   minContributions: number
   maxBelts: number
@@ -66,7 +78,7 @@ export type RoomEvent = {
 }
 /**
  * Restore point of a room's factory. `created` is the room-creation snapshot,
- * `spend` is saved each time `checkpointSpendCoins` is spent in the room, and
+ * `spend` is saved each time `checkpoints.spendCoins` is spent in the room, and
  * `pre-restore` keeps the factory as it was just before a restore.
  */
 export type SnapshotKind = 'created' | 'spend' | 'pre-restore'

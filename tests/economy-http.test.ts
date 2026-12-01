@@ -16,7 +16,9 @@ test('belt placement spends coins, same-speed redraws are free, and refunds use 
     now: () => time,
     rules: {
       initialBalance: 30,
-      pipeline: { passiveCap: 30, walletCap: 1_000, tickMs: 250 },
+      passiveCap: 30,
+      cap: 1_000,
+      pipeline: { tickMs: 250 },
     },
   })
   const base = await game.listen()

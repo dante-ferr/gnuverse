@@ -1,4 +1,4 @@
-import { loadGameConfig } from '../config/load-game-config.ts'
+import { checkpointsFrom, loadGameConfig, rewardsFrom } from '../config/load-game-config.ts'
 import type { PipelineRules } from '../pipeline/rules.ts'
 import type { Rules } from '../domain/types.ts'
 import type { MuralRules } from '../mural/rules.ts'
@@ -15,9 +15,13 @@ export function createRules(
   const pipeline = { ...loaded.pipeline, ...pipelineOverride }
   // Mutable so `watchGameConfig` can hot-reload TOML into the live rules object.
   const rules: Rules = {
-    cap: pipeline.walletCap,
+    cap: configured.walletCap,
     initialBalance: configured.initialBalance,
-    intervalMs: Math.max(1, Math.round(60_000 / pipeline.coinsPerMinute)),
+    intervalMs: Math.max(1, Math.round(60_000 / configured.coinsPerMinute)),
+    passiveCap: configured.passiveCap,
+    coinsPerMinute: configured.coinsPerMinute,
+    rewards: rewardsFrom(configured),
+    checkpoints: checkpointsFrom(configured),
     cooldownMs: configured.actionCooldownMs,
     minContributions: configured.minContributions,
     maxBelts: configured.maxBelts,
@@ -71,8 +75,8 @@ export function createRules(
       throw new Error(`Invalid rule: ${key}`)
   }
   if (
-    rules.initialBalance > rules.pipeline.passiveCap ||
-    rules.pipeline.passiveCap > rules.pipeline.walletCap ||
+    rules.initialBalance > rules.passiveCap ||
+    rules.passiveCap > rules.cap ||
     rules.maxBelts > 500
   )
     throw new Error('Invalid economy rules')

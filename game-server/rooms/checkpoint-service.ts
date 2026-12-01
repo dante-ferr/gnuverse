@@ -4,7 +4,7 @@ import type { PipelineFrame } from '../pipeline/world/frame.ts'
 import { HistoryService } from './history-service.ts'
 
 /**
- * Factory checkpoints. A checkpoint is saved each time `checkpointSpendCoins`
+ * Factory checkpoints. A checkpoint is saved each time `checkpoints.spendCoins`
  * coins have been spent in the room since the previous one. Restoring is a
  * full rollback of the factory (chunks and pledges included) with no refund.
  */
@@ -20,7 +20,7 @@ export class CheckpointService {
   recordSpend(room: Room, actorId: string, amount: number) {
     if (!Number.isInteger(amount) || amount < 1) return
     room.checkpointSpend = (room.checkpointSpend ?? 0) + amount
-    const threshold = this.rules.pipeline.checkpointSpendCoins
+    const threshold = this.rules.checkpoints.spendCoins
     if (room.checkpointSpend < threshold) return
     const spent = room.checkpointSpend
     room.checkpointSpend = 0
@@ -68,7 +68,7 @@ export class CheckpointService {
     }))
   }
 
-  /** Keeps the creation checkpoint, any checkpoint a pending proposal points at, and the newest `checkpointLimit` others. */
+  /** Keeps the creation checkpoint, any checkpoint a pending proposal points at, and the newest `checkpoints.limit` others. */
   private prune(room: Room) {
     const pinned = new Set(
       room.proposals
@@ -78,7 +78,7 @@ export class CheckpointService {
     const rolling = room.snapshots.filter(
       (snapshot) => (snapshot.kind ?? 'created') !== 'created' && !pinned.has(snapshot.id),
     )
-    const excess = rolling.length - this.rules.pipeline.checkpointLimit
+    const excess = rolling.length - this.rules.checkpoints.limit
     if (excess <= 0) return
     const drop = new Set(rolling.slice(0, excess).map((snapshot) => snapshot.id))
     room.snapshots = room.snapshots.filter((snapshot) => !drop.has(snapshot.id))

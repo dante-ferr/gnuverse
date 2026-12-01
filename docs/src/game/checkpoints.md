@@ -9,7 +9,7 @@ a contributor majority accepts it.
 | Checkpoint | Saved when |
 | --- | --- |
 | `created` | The room is created. Always kept. |
-| `spend` | Coins spent in the room since the last checkpoint reach `checkpoint_spend_coins`. The counter (`room.checkpointSpend`) then resets to zero. |
+| `spend` | Coins spent in the room since the last checkpoint reach `spend_coins` (`[checkpoints]` in `game.config.toml`). The counter (`room.checkpointSpend`) then resets to zero. |
 | `pre-restore` | Just before a restore, so a bad restore can itself be undone by another proposal. |
 
 Spend counts the coins charged for belts, machines, and chunk and core pledges.
@@ -17,8 +17,8 @@ Refunds do not reduce it. Sandbox rooms charge nothing, so they never save spend
 checkpoints.
 
 A room keeps the `created` checkpoint, any checkpoint that a pending restore
-proposal points at, and the newest `checkpoint_limit` others. Both numbers live
-in `[pipeline]` in `pipeline.toml`.
+proposal points at, and the newest `limit` others. Both numbers live in `[checkpoints]` in
+`game.config.toml` and apply to Pipeline and Mural alike (`rules.checkpoints`).
 
 ## What a restore does
 

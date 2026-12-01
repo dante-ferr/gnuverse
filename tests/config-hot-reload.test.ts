@@ -8,8 +8,8 @@ import { watchGameConfig } from '../game-server/config/watch-game-config.ts'
 function writeConfigFixtures(directory: string) {
   const configPath = path.join(directory, 'game.config.toml')
   const pipelinePath = path.join(directory, 'pipeline.toml')
-  writeFileSync(configPath, 'initial_balance = 10\n')
-  writeFileSync(pipelinePath, 'color_core = "#111111"\npassive_cap = 120\n')
+  writeFileSync(configPath, '[wallet]\ninitial_balance = 10\n')
+  writeFileSync(pipelinePath, 'color_core = "#111111"\n')
   return { configPath, pipelinePath }
 }
 
@@ -34,7 +34,7 @@ test('watchGameConfig reloads when sibling pipeline.toml changes', async () => {
     seen.push(loaded.pipeline.colorCore)
   })
   try {
-    writeFileSync(pipelinePath, 'color_core = "#abcdef"\npassive_cap = 120\n')
+    writeFileSync(pipelinePath, 'color_core = "#abcdef"\n')
     await waitFor(() => seen.includes('#abcdef'))
   } finally {
     unwatch()
@@ -50,7 +50,7 @@ test('watchGameConfig reloads when game.config.toml changes', async () => {
     seen.push(loaded.rules.initialBalance)
   })
   try {
-    writeFileSync(configPath, 'initial_balance = 42\n')
+    writeFileSync(configPath, '[wallet]\ninitial_balance = 42\n')
     await waitFor(() => seen.includes(42))
   } finally {
     unwatch()
@@ -68,7 +68,7 @@ test('watchGameConfig keeps reloading after editor atomic saves', async () => {
   try {
     for (const color of ['#aaaaaa', '#bbbbbb', '#cccccc'] as const) {
       const tempPath = `${pipelinePath}.tmp`
-      writeFileSync(tempPath, `color_core = "${color}"\npassive_cap = 120\n`)
+      writeFileSync(tempPath, `color_core = "${color}"\n`)
       renameSync(tempPath, pipelinePath)
       await waitFor(() => seen.includes(color))
     }

@@ -33,13 +33,13 @@ test('reading and quiz rewards fill the uncapped reward wallet once per item', a
     contentCatalog: catalog,
     rules: {
       initialBalance: 5,
-      pipeline: {
-        passiveCap: 5,
-        walletCap: 10_000,
-        rewardArticleReadCoins: 25,
-        rewardArticleMinReadSeconds: 45,
-        rewardQuizCorrectCoins: 10,
-        rewardQuizPerfectBonusCoins: 20,
+      passiveCap: 5,
+      cap: 10_000,
+      rewards: {
+        articleReadCoins: 25,
+        articleMinReadSeconds: 45,
+        quizCorrectCoins: 10,
+        quizPerfectBonusCoins: 20,
       },
     },
   })

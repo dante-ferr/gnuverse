@@ -1,3 +1,4 @@
+import { can } from '../../core/authz/policy.ts'
 import { randomUUID } from 'node:crypto'
 import type { Member, Rules, Room, User } from '../domain/types.ts'
 import { fail, text, integer, mode } from '../domain/validation.ts'
@@ -101,9 +102,9 @@ export class RoomService {
   create(user: User, body: Record<string, unknown>) {
     if (Object.keys(this.store.state.rooms).length >= this.rules.maxRooms)
       fail(409, 'Limite de salas atingido.')
-    const isAdmin = (user.roles ?? []).includes('admin')
+    const unlimited = can({ id: user.id, roles: user.roles ?? [] }, 'room:create:unlimited')
     if (
-      !isAdmin &&
+      !unlimited &&
       Object.values(this.store.state.rooms).filter(
         (room) => room.creatorId === user.id,
       ).length >= this.rules.maxRoomsPerCreator
@@ -352,7 +353,7 @@ export class RoomService {
     return { frame: room.frame }
   }
   advance(room: Room, user: User) {
-    if (!(user.roles ?? []).includes('admin'))
+    if (!can({ id: user.id, roles: user.roles ?? [] }, 'game:version:advance'))
       fail(403, 'Apenas administradores podem avançar a versão.')
     const match = this.editable(room)
     const from = match.version
@@ -367,7 +368,7 @@ export class RoomService {
     const extent = this.rules.pipeline.mapChunkExtent
     const cx = integer(body.cx, 0, extent - 1, 'Chunk X')
     const cy = integer(body.cy, 0, extent - 1, 'Chunk Y')
-    const amount = integer(body.amount, 1, this.rules.pipeline.walletCap, 'Moedas')
+    const amount = integer(body.amount, 1, this.rules.cap, 'Moedas')
     settleFundedPledges(match)
     room.frame = match.toFrame()
     const quote = quoteChunkContribution(match, { cx, cy }, amount)
@@ -408,7 +409,7 @@ export class RoomService {
     const extent = this.rules.pipeline.mapChunkExtent
     const cx = integer(body.cx, 0, extent - 1, 'Chunk X')
     const cy = integer(body.cy, 0, extent - 1, 'Chunk Y')
-    const amount = integer(body.amount, 1, this.rules.pipeline.walletCap, 'Moedas')
+    const amount = integer(body.amount, 1, this.rules.cap, 'Moedas')
     settleFundedPledges(match)
     settleFundedCorePledges(match)
     room.frame = match.toFrame()

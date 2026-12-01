@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { canManageRoom } from '../../../../core/authz/policy'
+import { can, canManageRoom } from '../../../../core/authz/policy'
 import { createRoomFromForm } from '../api/create-room'
 import { CreateRoomPanel } from '../construction/create-room-panel'
 import { GameTopBar } from '../game-top-bar'
@@ -10,7 +10,7 @@ import { RoomToolbar } from '../construction/room-toolbar'
 import { useActionFeedback } from '../hooks/use-action-feedback'
 import { useGameSession } from '../hooks/use-game-session'
 import { useRoomLobby } from '../hooks/use-room-lobby'
-import { pipelineRulesFrom } from './model/frame'
+import { checkpointSpendCoinsFrom, pipelineRulesFrom } from './model/frame'
 import type { Wallet } from '../model/types'
 import { usePipelineStream } from './hooks/use-pipeline-stream'
 import { useProgressionNotice } from './hooks/use-progression-notice'
@@ -62,7 +62,7 @@ export function PipelineRoom() {
   const [showCreate, setShowCreate] = useState(false)
   const [tutorialOpen, setTutorialOpen] = useState(false)
   const rules = pipelineRulesFrom(live.rules ?? lobby.rules)
-  const isAdmin = Boolean(session.user?.roles?.includes('admin'))
+  const isAdmin = can(session.user ? { id: session.user.id, roles: session.user.roles ?? [] } : null, 'game:version:advance')
   useEffect(() => {
     setLoginHref(roomLoginHref())
   }, [lobby.roomId])
@@ -319,6 +319,7 @@ export function PipelineRoom() {
             onPageChange={setSidebarPage}
             frame={live.frame.seed ? live.frame : null}
             rules={rules}
+            checkpointSpendCoins={checkpointSpendCoinsFrom(live.rules ?? lobby.rules)}
             structureId={structureId}
             onSelectStructure={(id) => {
               selectStructure(id)

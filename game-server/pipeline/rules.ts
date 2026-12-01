@@ -134,20 +134,6 @@ export type PipelineRules = {
   chunkCostBase: number
   /** Linear increment per further purchase index (see chunkPurchaseCost). */
   chunkCostStep: number
-  /** Passive income stops at this balance. Refunds may sit above it. */
-  passiveCap: number
-  /** Absolute wallet maximum. */
-  walletCap: number
-  /** Passive coins granted per minute, including while the player is away. */
-  coinsPerMinute: number
-  /** Reward coins for finishing an article (once per account per article). */
-  rewardArticleReadCoins: number
-  /** Minimum seconds between opening an article and claiming its reward. */
-  rewardArticleMinReadSeconds: number
-  /** Reward coins per quiz question first answered correctly. */
-  rewardQuizCorrectCoins: number
-  /** Extra reward coins the first time a quiz is answered perfectly. */
-  rewardQuizPerfectBonusCoins: number
   /** Coin cost of one normal belt cell. */
   beltCost: number
   /** Coin cost of one fast belt cell. */
@@ -177,10 +163,6 @@ export type PipelineRules = {
   optionalCoreSpawnChancePercent: number
   /** Pooled buy price for an optional core (no progression). */
   optionalCoreCost: number
-  /** Coins spent in a room since the last checkpoint that trigger a new automatic checkpoint. */
-  checkpointSpendCoins: number
-  /** Spend checkpoints kept per room (the room-creation checkpoint is kept on top). */
-  checkpointLimit: number
   /** Input “[” bracket protrusion as percent of one cell (shallower = recess). */
   slotInputDepthPercent: number
   /** Output bracket protrusion as percent of one cell (deeper = nozzle). */

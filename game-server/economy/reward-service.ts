@@ -10,7 +10,7 @@ export type GradedQuiz = { slug: string; questions: { key: string; correct: bool
 /**
  * Coins for learning: reading an article and answering quiz questions correctly.
  * Each reward is paid once per account per item, into the separate reward wallet.
- * Amounts live in pipeline.toml.
+ * Amounts live in game.config.toml [rewards].
  */
 export class RewardService {
   private rules: Readonly<Rules>
@@ -32,8 +32,8 @@ export class RewardService {
   async openArticle(user: User, slug: unknown) {
     if (!validSlug(slug)) fail(400, 'Artigo inválido.')
     const key = `article:${slug}`
-    const pipeline = this.rules.pipeline
-    const view = { coins: pipeline.rewardArticleReadCoins, minSeconds: pipeline.rewardArticleMinReadSeconds }
+    const rewards = this.rules.rewards
+    const view = { coins: rewards.articleReadCoins, minSeconds: rewards.articleMinReadSeconds }
     if (this.claims(user)[key]) return { ...view, claimed: true }
     if (!(await this.catalog.hasArticle(slug))) fail(404, 'Artigo não encontrado.')
     if (this.opened.size >= PENDING_LIMIT) this.opened.clear()
@@ -49,10 +49,10 @@ export class RewardService {
     if (claims[key]) return { awarded: 0, claimed: true, wallet: this.wallet.read(user) }
     const startedAt = this.opened.get(`${user.id}\n${slug}`)
     if (startedAt === undefined) fail(409, 'Abra o artigo antes de resgatar a recompensa.')
-    const minMs = this.rules.pipeline.rewardArticleMinReadSeconds * 1000
+    const minMs = this.rules.rewards.articleMinReadSeconds * 1000
     if (this.now() - startedAt < minMs)
       fail(425, 'Continue lendo: o artigo foi aberto há pouco tempo.')
-    const amount = this.rules.pipeline.rewardArticleReadCoins
+    const amount = this.rules.rewards.articleReadCoins
     claims[key] = this.now()
     this.opened.delete(`${user.id}\n${slug}`)
     return { awarded: amount, claimed: true, wallet: this.wallet.reward(user, amount) }
@@ -79,7 +79,7 @@ export class RewardService {
   }
   /** Pays each newly correct question and the first perfect score. Runs inside the store transaction. */
   payQuiz(user: User, graded: GradedQuiz) {
-    const pipeline = this.rules.pipeline
+    const rewards = this.rules.rewards
     const claims = this.claims(user)
     let awarded = 0
     let newlyCorrect = 0
@@ -88,13 +88,13 @@ export class RewardService {
       if (!question.correct || claims[key]) continue
       claims[key] = this.now()
       newlyCorrect++
-      awarded += pipeline.rewardQuizCorrectCoins
+      awarded += rewards.quizCorrectCoins
     }
     const perfectKey = `quiz:${graded.slug}:perfect`
     let bonus = 0
     if (graded.questions.every((question) => question.correct) && !claims[perfectKey]) {
       claims[perfectKey] = this.now()
-      bonus = pipeline.rewardQuizPerfectBonusCoins
+      bonus = rewards.quizPerfectBonusCoins
       awarded += bonus
     }
     return {

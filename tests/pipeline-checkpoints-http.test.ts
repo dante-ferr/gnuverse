@@ -32,14 +32,13 @@ test('spend checkpoints, owner-decided and majority restores, majority bans', as
     now: () => time,
     rules: {
       initialBalance: 50,
+      passiveCap: 50,
+      cap: 1_000_000,
+      checkpoints: { spendCoins: 5, limit: 2 },
       pipeline: {
         tickMs: 250,
         chunkCostBase: 5,
         chunkCostStep: 2,
-        passiveCap: 50,
-        walletCap: 1_000_000,
-        checkpointSpendCoins: 5,
-        checkpointLimit: 2,
       },
     },
   })

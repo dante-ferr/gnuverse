@@ -1,3 +1,4 @@
+import { can } from '../../core/authz/policy.ts'
 import type { Rules, User } from '../domain/types.ts'
 import { fail } from '../domain/validation.ts'
 
@@ -24,16 +25,16 @@ export class WalletService {
     this.now = now
   }
   unlimited(user: User) {
-    return this.rules.infiniteCoins || (user.roles ?? []).includes('admin')
+    return this.rules.infiniteCoins || can({ id: user.id, roles: user.roles ?? [] }, 'economy:unlimited-coins')
   }
   private passiveCap() {
-    return this.rules.pipeline.passiveCap
+    return this.rules.passiveCap
   }
   private absoluteCap() {
-    return this.rules.pipeline.walletCap
+    return this.rules.cap
   }
   private intervalMs() {
-    const rate = this.rules.pipeline.coinsPerMinute
+    const rate = this.rules.coinsPerMinute
     if (!Number.isSafeInteger(rate) || rate < 1) return 60_000
     return Math.max(1, Math.round(60_000 / rate))
   }

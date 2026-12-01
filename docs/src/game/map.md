@@ -21,14 +21,15 @@ Page `/jogo/` on the static site; authoritative match state in `game-server/pipe
 | Area | Role |
 | :--- | :--- |
 | `pipeline/` | Grid sim: machines, packets, match, movement, emission, belts |
-| `pipeline/load-rules.ts` | Validates `pipeline.toml` (includes seeded layout fit check) |
+| `pipeline/load-rules.ts` | Validates `pipeline.toml` + `pipeline-presentation.toml` (includes seeded layout fit check) |
 | `rooms/` | `room-service`, `history-service` |
 | `runtime/simulation-coordinator.ts` | Grid tick + SSE (no Matter) |
 | `transport/` | HTTP routes, CORS |
 | `auth/` | Sessions; `CMSIdentityProvider` |
 | `persistence/` | SQLite WAL + single-writer lock; `State.rooms` (legacy `towers` key on read) |
-| `config/pipeline.toml` | Gameplay and presentation knobs |
-| `config/game.config.toml` | Server / lobby / chat / session |
+| `config/pipeline.toml` | Gameplay knobs (grid, prices, chunks, cores, `max_belts`) |
+| `config/pipeline-presentation.toml` | Colors, camera, LOD, glyph and machine art knobs |
+| `config/game.config.toml` | Global rules: server, moderation, chat, wallet, rewards, checkpoints |
 | `config/elements.toml` | Element catalog, chapters, machines |
 
 ### Pipeline layout
@@ -40,7 +41,7 @@ game-server/pipeline/
   packets/           Packet (circle only in v0.1)
   world/             Match, frame, types; chunks/, placement/, tick/, edit/, progression/
   rules.ts           TypeScript mirror of TOML
-  load-rules.ts      pipeline.toml validation
+  load-rules.ts      pipeline TOML validation
 ```
 
 **Frame contract:** `PipelineFrame` in `game-server/pipeline/world/frame.ts` — live state on `Room.frame`; history in `Snapshot.frame`. Persisted under `State.rooms` in SQLite JSON (`game-store` still loads a legacy `towers` key when present).

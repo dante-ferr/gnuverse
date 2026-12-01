@@ -1,105 +1,28 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { parse } from 'smol-toml'
 import { catalogToJson, loadElementCatalog } from './elements/load-catalog.mjs'
 import type { ElementCatalogJson } from './elements/index.ts'
 import type { PipelineRules } from './rules.ts'
 import { layoutMatchFromSeed } from './world/chunks/match-layout.ts'
 
-const defaults = {
-  tick_ms: 250,
-  grid_width: 24,
-  grid_height: 24,
-  color_background: '#0e171d',
-  color_grid: '#1f3038',
-  grid_visible_min_zoom: 1,
-  camera_zoom_min: 0.08,
-  camera_zoom_max: 3,
-  camera_enter_view_cells: 14,
-  lobby_thumbnail_view_cells: 32,
-  lod_detail_min_zoom: 0.55,
-  lod_structure_min_zoom: 0.22,
-  color_belt: '#667b83',
-  color_belt_chevron: '#3e5056',
-  color_packet: '#52d6c9',
-  color_core: '#ffffff',
-  color_source: '#52d6c9',
-  color_splitter: '#c9a87c',
-  color_trashcan: '#8b6540',
-  color_tunnel: '#6d8490',
-  tunnel_max_gap: 8,
-  tunnel_ghost_radius_percent: 18,
-  tunnel_ghost_alpha: 0.48,
-  tunnel_seam_width_percent: 22,
-  tunnel_seam_alpha: 0.32,
-  tunnel_pulse_ms: 900,
-  color_accent: '#52d6c9',
-  color_decor: '#143a38',
-  decor_darken_percent: 35,
-  outline_width_px: 3,
-  color_outline: '#0a1014',
-  color_surface: '#152229',
-  color_muted: '#6a7b83',
-  color_highlight: '#86e7dd',
-  color_warning: '#ff8b7d',
-  color_success: '#5ecf9a',
-  color_ink: '#2a3c44',
-  decor_stroke_width: 28,
-  resource_glyph_size_px: 28,
-  resource_glyph_world_min_zoom: 1.25,
-  resource_glyph_orbit_px: 4,
-  resource_glyph_orbit_ms: 4000,
-  resource_glyph_outline_mode: 'dual',
-  resource_glyph_outline_outer: '#ffffff',
-  resource_glyph_outline_inner: '#0a1014',
-  resource_glyph_outline_blur: '#0a1014',
-  resource_glyph_outline_outer_width_px: 3,
-  resource_glyph_outline_inner_width_px: 3,
-  resource_glyph_outline_spread: 1.35,
-  craft_progress_wheel_width_px: 5,
-  craft_progress_wheel_min_zoom: 0.3,
-  core_gear_outer_ms: 12000,
-  core_gear_inner_ms: 7000,
-  core_gear_active_ms: 3500,
-  belt_chevron_stroke_px: 4,
-  belt_chevron_flow_ms: 900,
-  belt_speed_fast: 3,
-  color_fast_belt: '#667b83',
-  color_fast_belt_chevron: '#e85d4f',
-  belt_fast_chevron_flow_ms: 300,
-  belt_fast_chevron_arm_percent: 22,
-  belt_fast_side_inset_percent: 10,
-  color_fast_tunnel: '#667b83',
-  machine_clearance_min: 1,
-  core_clearance_extra: 2,
-  chunk_size: 24,
-  map_chunk_extent: 64,
-  chunk_cost_base: 5,
-  chunk_cost_step: 2,
-  passive_cap: 120,
-  wallet_cap: 1_000_000_000,
-  coins_per_minute: 12,
-  belt_cost: 1,
-  fast_belt_cost: 4,
-  splitter_cost: 10,
-  trashcan_cost: 8,
-  combiner_cost: 15,
-  tunnel_cost: 6,
-  fast_tunnel_cost: 18,
-  refund_percent: 50,
-  satellite_core_count: 2,
-  satellite_core_ring_min: 3,
-  satellite_core_ring_max: 4,
-  optional_core_spawn_chance_percent: 8,
-  optional_core_cost: 400,
-  reward_article_read_coins: 75,
-  reward_article_min_read_seconds: 45,
-  reward_quiz_correct_coins: 30,
-  reward_quiz_perfect_bonus_coins: 60,
-  checkpoint_spend_coins: 200,
-  checkpoint_limit: 20,
-  slot_input_depth_percent: 22,
-  slot_output_depth_percent: 34,
-  slot_bracket_thick_percent: 18,
-  slot_flow_mark_depth_percent: 12,
-} as const
+/**
+ * Defaults are the packaged `config/pipeline.toml` + `config/pipeline-presentation.toml`, so the
+ * shipped files are the single source of truth (no second copy of every number in TypeScript).
+ * Keys owned by other loaders (`max_belts`) are skipped.
+ */
+function packagedDefaults(): Record<string, number | string> {
+  const merged: Record<string, number | string> = {}
+  for (const name of ['pipeline.toml', 'pipeline-presentation.toml']) {
+    const file = fileURLToPath(new URL(`../config/${name}`, import.meta.url))
+    const parsed = parse(readFileSync(file, 'utf8')) as Record<string, number | string>
+    Object.assign(merged, parsed)
+  }
+  delete merged.max_belts
+  return merged
+}
+
+const defaults = packagedDefaults()
 
 const integers = {
   tick_ms: [50, 5_000],
@@ -132,13 +55,6 @@ const integers = {
   map_chunk_extent: [3, 128],
   chunk_cost_base: [0, 1_000_000],
   chunk_cost_step: [0, 1_000_000],
-  passive_cap: [1, 1_000_000_000_000],
-  wallet_cap: [1, 1_000_000_000_000],
-  coins_per_minute: [1, 60],
-  reward_article_read_coins: [0, 1_000_000],
-  reward_article_min_read_seconds: [0, 3600],
-  reward_quiz_correct_coins: [0, 1_000_000],
-  reward_quiz_perfect_bonus_coins: [0, 1_000_000],
   belt_cost: [0, 1_000_000],
   fast_belt_cost: [0, 1_000_000],
   splitter_cost: [0, 1_000_000],
@@ -152,8 +68,6 @@ const integers = {
   satellite_core_ring_max: [1, 32],
   optional_core_spawn_chance_percent: [0, 100],
   optional_core_cost: [1, 1_000_000],
-  checkpoint_spend_coins: [1, 1_000_000_000],
-  checkpoint_limit: [1, 200],
   slot_input_depth_percent: [5, 45],
   slot_output_depth_percent: [5, 45],
   slot_bracket_thick_percent: [5, 35],
@@ -176,9 +90,9 @@ const floats = {
 } as const
 
 /** Positive safe integers with no max (presentation knobs tuned freely in TOML). */
-const unboundedPositiveIntegers = new Set<keyof typeof defaults>(['resource_glyph_size_px'])
+const unboundedPositiveIntegers = new Set<string>(['resource_glyph_size_px'])
 
-const stringEnums: Partial<Record<keyof typeof defaults, readonly string[]>> = {
+const stringEnums: Partial<Record<string, readonly string[]>> = {
   resource_glyph_outline_mode: ['dual', 'single', 'blur'],
 }
 
@@ -252,9 +166,6 @@ const mappings = {
   map_chunk_extent: 'mapChunkExtent',
   chunk_cost_base: 'chunkCostBase',
   chunk_cost_step: 'chunkCostStep',
-  passive_cap: 'passiveCap',
-  wallet_cap: 'walletCap',
-  coins_per_minute: 'coinsPerMinute',
   belt_cost: 'beltCost',
   fast_belt_cost: 'fastBeltCost',
   splitter_cost: 'splitterCost',
@@ -268,12 +179,6 @@ const mappings = {
   satellite_core_ring_max: 'satelliteCoreRingMax',
   optional_core_spawn_chance_percent: 'optionalCoreSpawnChancePercent',
   optional_core_cost: 'optionalCoreCost',
-  reward_article_read_coins: 'rewardArticleReadCoins',
-  reward_article_min_read_seconds: 'rewardArticleMinReadSeconds',
-  reward_quiz_correct_coins: 'rewardQuizCorrectCoins',
-  reward_quiz_perfect_bonus_coins: 'rewardQuizPerfectBonusCoins',
-  checkpoint_spend_coins: 'checkpointSpendCoins',
-  checkpoint_limit: 'checkpointLimit',
   slot_input_depth_percent: 'slotInputDepthPercent',
   slot_output_depth_percent: 'slotOutputDepthPercent',
   slot_bracket_thick_percent: 'slotBracketThickPercent',
@@ -294,7 +199,8 @@ export function pipelineRulesFrom(section: unknown): PipelineRules {
     if (!(key in defaults)) throw new Error(`Unknown game config: pipeline.${key}`)
   }
   const result: Record<string, number | string> = {}
-  for (const key of Object.keys(defaults) as (keyof typeof defaults)[]) {
+  for (const key of Object.keys(mappings) as (keyof typeof mappings)[]) {
+    if (!(key in defaults)) throw new Error(`Packaged pipeline config is missing ${key}`)
     const value = values[key] ?? defaults[key]
     const range = integers[key as keyof typeof integers]
     const floatRange = floats[key as keyof typeof floats]
@@ -337,9 +243,6 @@ export function pipelineRulesFrom(section: unknown): PipelineRules {
   }
   if (rules.satelliteCoreRingMin > rules.satelliteCoreRingMax) {
     throw new Error('satellite_core_ring_min must be <= satellite_core_ring_max')
-  }
-  if (rules.passiveCap > rules.walletCap) {
-    throw new Error('passive_cap must not exceed wallet_cap')
   }
   if (rules.elements.starterSourceIds.length < 1) {
     throw new Error('elements.toml: starter_source_ids must list at least one base')

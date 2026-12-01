@@ -19,6 +19,7 @@ type Props = {
   onPageChange: (page: SidebarPage) => void
   frame: PipelineFrame | null
   rules: PipelineRules | null
+  checkpointSpendCoins?: number
   structureId: string
   onSelectStructure: (id: string) => void
   onRotate?: () => void
@@ -50,6 +51,7 @@ export function RoomSidebar({
   onPageChange,
   frame,
   rules,
+  checkpointSpendCoins,
   structureId,
   onSelectStructure,
   onRotate,
@@ -149,6 +151,7 @@ export function RoomSidebar({
             checkpoints={checkpoints}
             governance={governance}
             rules={rules}
+            checkpointSpendCoins={checkpointSpendCoins}
             busy={busy}
             canAdvance={canAdvance}
             onAdvance={onAdvance}

@@ -4,7 +4,7 @@ export type Direction = 'north' | 'east' | 'south' | 'west'
 
 export type PacketShape = string
 
-/** Resource glyph outline presentation (`resource_glyph_outline_mode` in pipeline.toml). */
+/** Resource glyph outline presentation (`resource_glyph_outline_mode` in pipeline-presentation.toml). */
 export type ResourceGlyphOutlineMode = 'dual' | 'single' | 'blur'
 
 export type PipelineRules = {
@@ -79,13 +79,6 @@ export type PipelineRules = {
   mapChunkExtent: number
   chunkCostBase: number
   chunkCostStep: number
-  passiveCap: number
-  walletCap: number
-  coinsPerMinute: number
-  rewardArticleReadCoins: number
-  rewardArticleMinReadSeconds: number
-  rewardQuizCorrectCoins: number
-  rewardQuizPerfectBonusCoins: number
   beltCost: number
   fastBeltCost: number
   splitterCost: number
@@ -100,8 +93,6 @@ export type PipelineRules = {
   satelliteCoreRingMax: number
   optionalCoreSpawnChancePercent: number
   optionalCoreCost: number
-  checkpointSpendCoins: number
-  checkpointLimit: number
   slotInputDepthPercent: number
   slotOutputDepthPercent: number
   slotBracketThickPercent: number
@@ -286,4 +277,9 @@ export function glyphUrlForShape(
   const el = rules?.elements.elements.find((item) => item.id === shape)
   if (!el?.glyph) return null
   return el.glyph.startsWith('/') ? el.glyph : `/${el.glyph}`
+}
+/** Checkpoint spend threshold from the global `rules.checkpoints` (`game.config.toml`). */
+export function checkpointSpendCoinsFrom(rules: Record<string, unknown> | null): number | undefined {
+  const checkpoints = rules?.checkpoints as { spendCoins?: unknown } | undefined
+  return typeof checkpoints?.spendCoins === 'number' ? checkpoints.spendCoins : undefined
 }

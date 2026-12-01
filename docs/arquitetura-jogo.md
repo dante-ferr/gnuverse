@@ -47,8 +47,9 @@ game-server/
 ├── server.ts                         composição das dependências
 ├── config/
 │   ├── load-game-config.ts           leitura e validação do TOML
-│   ├── game.config.toml              servidor / lobby / chat / sessão
-│   ├── pipeline.toml                 jogabilidade e apresentação
+│   ├── game.config.toml              regras globais: servidor, chat, carteira, recompensas, checkpoints
+│   ├── pipeline.toml                 jogabilidade
+│   ├── pipeline-presentation.toml    apresentação (cores, câmera, LOD)
 │   └── elements.toml                 catálogo de elementos
 ├── domain/
 │   ├── types.ts                      Room, Snapshot, State, contratos
@@ -74,14 +75,14 @@ game-server/
     ├── packets/                      pacotes (círculo em v0.1)
     ├── world/                        Match, frame, movimento, emissão, BeltEditor
     ├── rules.ts                      espelho TypeScript do TOML
-    └── load-rules.ts                 validação de pipeline.toml
+    └── load-rules.ts                 validação dos TOML do pipeline
 ```
 
 `index.ts` inicia o processo. `server.ts` conecta transporte, serviços, persistência e o simulador de pipeline. O transporte converte requisições HTTP em chamadas aos serviços; `room-service` e `pipeline/` aplicam regras e atualizam `Room.frame`; o `GameStore` grava `State.rooms` no SQLite. `SimulationCoordinator` avança o tick da grade e publica frames por SSE — sem motor de física em árvore.
 
 ## Regras configuráveis
 
-[`game.config.toml`](../game-server/config/game.config.toml) guarda servidor, lobby, chat e sessão; [`pipeline.toml`](../game-server/config/pipeline.toml) guarda jogabilidade e apresentação; [`elements.toml`](../game-server/config/elements.toml) guarda o catálogo. `config/load-game-config.ts` e `pipeline/load-rules.ts` leem e validam na inicialização; valores inválidos impedem a subida do servidor. A interface pode exibir essas regras, mas o backend valida saldo, custo, intervalos e ações antes de gravar.
+[`game.config.toml`](../game-server/config/game.config.toml) guarda as regras globais (servidor, moderação, chat, carteira, recompensas e checkpoints, compartilhados por todos os jogos); [`pipeline.toml`](../game-server/config/pipeline.toml) guarda a jogabilidade e [`pipeline-presentation.toml`](../game-server/config/pipeline-presentation.toml) a apresentação; [`elements.toml`](../game-server/config/elements.toml) guarda o catálogo. `config/load-game-config.ts` e `pipeline/load-rules.ts` leem e validam na inicialização; valores inválidos impedem a subida do servidor. A interface pode exibir essas regras, mas o backend valida saldo, custo, intervalos e ações antes de gravar.
 
 ## Limites da implantação
 

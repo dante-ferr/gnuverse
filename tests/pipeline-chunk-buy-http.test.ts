@@ -16,12 +16,12 @@ test('players can buy an edge-adjacent preview chunk with coins', async () => {
     now: () => time,
     rules: {
       initialBalance: 5,
+      passiveCap: 5,
+      cap: 1_000_000,
       pipeline: {
         tickMs: 250,
         chunkCostBase: 5,
         chunkCostStep: 2,
-        passiveCap: 5,
-        walletCap: 1_000_000,
       },
     },
   })

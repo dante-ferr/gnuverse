@@ -71,8 +71,8 @@ Mural rooms reuse the Open Pipeline room systems:
   settings work exactly as in [Checkpoints and room decisions](checkpoints.md).
   A suspended player cannot paint or chat.
 - **Checkpoints:** `created` at room creation, `spend` each time
-  `checkpoint_spend_coins` (200) coins have been spent in the room, and
-  `pre-restore` before a restore. `checkpoint_limit` spend checkpoints are kept.
+  `[checkpoints] spend_coins` (200, global in `game.config.toml`) coins have been spent in the room, and
+  `pre-restore` before a restore. `[checkpoints] limit` spend checkpoints are kept.
   A restore replaces the canvas (colors and pixel authors) with the checkpoint
   copy, with no refund.
 - **History:** every confirmed paint records a `mural-paint` event

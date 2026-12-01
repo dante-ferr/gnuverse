@@ -1,6 +1,6 @@
 # Coins and map expansion
 
-Locked direction for Open Pipeline (2026-11-18). Replaces **player-count** gating for progression. Numbers live in `game-server/config/pipeline.toml` (economy / chunks) and root keys in `game.config.toml` (starting balance, lobby) — do not hardcode them in TypeScript.
+Locked direction for Open Pipeline (2026-11-18). Replaces **player-count** gating for progression. Numbers live in `game-server/config/pipeline.toml` (prices / chunks / cores) and `game.config.toml` (`[wallet]` income and caps, `[rewards]`, `[checkpoints]`) — do not hardcode them in TypeScript.
 
 ## Intent
 
@@ -16,11 +16,11 @@ Version advance (`0.1 → 0.2` and later) uses **delivery milestones only**. Map
 | Earn (now) | **Passive regen** of `coins_per_minute`, including while the player is away, until `passive_cap` |
 | Above the passive cap | Refunds may sit here. Passive income stays off until the balance is under `passive_cap`. Reward coins (below) sit in a separate wallet |
 | Absolute max | `wallet_cap` (pseudo-infinite storage ceiling) |
-| Starting balance | Root `initial_balance`, at most `passive_cap` |
+| Starting balance | `[wallet] initial_balance`, at most `passive_cap` |
 | Earn (later) | Criteria-based bonuses on top of passive regen (not specified yet) |
 | Spends | Belts, machines, **chunk expansion**, and later paid actions |
 
-Structure prices live in `[pipeline]`: `belt_cost` and `fast_belt_cost` per cell, `splitter_cost`, `combiner_cost`, and `tunnel_cost` / `fast_tunnel_cost` per pair. Own-structure refunds use `refund_percent` (default 50): `⌊price × refund_percent / 100⌋`. A stroke the player cannot fully afford is rejected. Redrawing the same belt speed, including a direction change, is free. Upgrading normal → fast charges the fast list price. Downgrading an owned fast belt or tunnel to normal refunds that percent of the difference (`fast − normal`) and does not charge again. Players change speed by selecting the normal or fast tool and clicking an owned belt or tunnel portal (or holding and dragging along an owned belt stretch). Deleting your own structure refunds that percent of the list price (a 1-coin belt with 50% refunds 0). Deleting someone else's machine refunds nothing. Sandbox placement is free. Sandbox chunk contributions still cost coins.
+Structure prices live in `pipeline.toml`: `belt_cost` and `fast_belt_cost` per cell, `splitter_cost`, `combiner_cost`, and `tunnel_cost` / `fast_tunnel_cost` per pair. Own-structure refunds use `refund_percent` (default 50): `⌊price × refund_percent / 100⌋`. A stroke the player cannot fully afford is rejected. Redrawing the same belt speed, including a direction change, is free. Upgrading normal → fast charges the fast list price. Downgrading an owned fast belt or tunnel to normal refunds that percent of the difference (`fast − normal`) and does not charge again. Players change speed by selecting the normal or fast tool and clicking an owned belt or tunnel portal (or holding and dragging along an owned belt stretch). Deleting your own structure refunds that percent of the list price (a 1-coin belt with 50% refunds 0). Deleting someone else's machine refunds nothing. Sandbox placement is free. Sandbox chunk contributions still cost coins.
 
 ## Version unlock
 
@@ -28,7 +28,7 @@ Auto-advance when **every active demand** meets its `required` count. No collabo
 
 ## Chunked map
 
-The world is a grid of **square chunks**. Cell count per chunk side is `chunk_size` in `[pipeline]`. The **starting** owned region is exactly one chunk of that size.
+The world is a grid of **square chunks**. Cell count per chunk side is `chunk_size` in `pipeline.toml`. The **starting** owned region is exactly one chunk of that size.
 
 | Key | Role |
 | :--- | :--- |
@@ -115,11 +115,11 @@ Generation rolls **per tier-1 base** (including `starter_source_ids`) using `sou
 
 ## Learning rewards
 
-Signed-in players earn **reward coins** for reading blog articles and answering quiz questions correctly. Amounts live in `pipeline.toml` (`reward_*` keys):
+Signed-in players earn **reward coins** for reading blog articles and answering quiz questions correctly. Amounts live in `game.config.toml` `[rewards]`:
 
 | Reward | Default | Rule |
 | :--- | :--- | :--- |
-| Read an article | 75 | Once per account per article. The reader must reach the end after `reward_article_min_read_seconds` (45 s) since opening it; the server enforces the timer |
+| Read an article | 75 | Once per account per article. The reader must reach the end after `article_min_read_seconds` (45 s) since opening it; the server enforces the timer |
 | Correct quiz answer | 30 | Once per account per question (keyed by prompt). A wrong answer can be retried later |
 | Perfect quiz | 60 | Once per account per quiz, on top of the per-question coins |
 

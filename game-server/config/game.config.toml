@@ -1,23 +1,41 @@
-# GNUverse local prototype rules. Durations in ms unless noted.
-# Server / lobby / chat / session. Gameplay and presentation live in pipeline.toml;
-# the element catalog lives in elements.toml. game:dev hot-reloads those siblings on save.
+# GNUverse global rules, shared by every game (Open Pipeline, Mural).
+# Durations in ms unless noted. Per-game rules live in pipeline.toml,
+# pipeline-presentation.toml, elements.toml and mural.toml; game:dev hot-reloads
+# all of them on save (invalid edits keep the previous rules).
 
-# Account wallet. Income rate, caps, and structure prices live in pipeline.toml.
-initial_balance = 120 # Starting coins (cannot exceed passive_cap)
-action_cooldown_ms = 0 # Min gap between billable placements (0 = none)
-# Proposals and participation
-min_contributions = 10 # Distinct contributors to advance a proposal
-ban_duration_ms = 600000 # Moderation ban length
-
-# Prototype and session limits
-max_belts = 200 # Belt cells per pipeline room
-max_rooms = 200 # Concurrent rooms on this server
+[server]
+max_rooms = 200 # Concurrent pipeline rooms on this server (mural has its own cap)
 max_rooms_per_creator = 3 # Rooms one non-admin player may own at once
-session_duration_ms = 604800000 # Room lifetime before expiry
+session_duration_ms = 604800000 # Login session / room token lifetime
 prototype = true # Prototype-only behaviors
 bdfl_veto = false # Reserved; must stay false in v0.1
 
-# In-room chat
-chat_message_max_length = 280
-chat_history_limit = 100 # Messages kept for reconnect
-chat_cooldown_ms = 1000 # Min gap between sends per player
+[moderation]
+min_contributions = 10 # Distinct contributors to advance a proposal
+ban_duration_ms = 600000 # Moderation ban length
+
+[chat]
+message_max_length = 280
+history_limit = 100 # Messages kept for reconnect
+cooldown_ms = 1000 # Min gap between sends per player
+
+# Account wallet, shared by all games.
+[wallet]
+initial_balance = 120 # Starting coins (cannot exceed passive_cap)
+action_cooldown_ms = 0 # Min gap between billable placements (0 = none)
+passive_cap = 120 # Time income stops here (12/min fills this in 10 minutes)
+wallet_cap = 1000000000 # Absolute balance maximum
+coins_per_minute = 12 # Passive coins, including while away, until passive_cap
+
+# Learning rewards. Paid into the separate reward wallet: no cap beyond wallet_cap, never
+# slows passive income, and spent only after the passive balance runs out.
+[rewards]
+article_read_coins = 75 # Once per account per article
+article_min_read_seconds = 45 # Minimum time between opening an article and claiming
+quiz_correct_coins = 30 # Once per account per question answered correctly
+quiz_perfect_bonus_coins = 60 # Once per account per quiz with every answer correct
+
+# Factory restore points (Pipeline and Mural).
+[checkpoints]
+spend_coins = 200 # Coins spent in the room since the last checkpoint that save a new one
+limit = 20 # Spend checkpoints kept per room (plus the room-creation one)

@@ -32,15 +32,18 @@ test('members without admin role use the passive income cap', () => {
   const view = wallet.read(member)
   assert.equal(wallet.unlimited(member), false)
   assert.equal(view.balance, 3)
-  assert.equal(view.cap, rules.pipeline.passiveCap)
-  assert.equal(view.absoluteCap, rules.pipeline.walletCap)
+  assert.equal(view.cap, rules.passiveCap)
+  assert.equal(view.absoluteCap, rules.cap)
 })
 
 test('time income stops at the passive cap and refunds may sit above it', () => {
   let now = 0
   const rules = createRules({
     initialBalance: 0,
-    pipeline: { passiveCap: 10, walletCap: 50, coinsPerMinute: 60 },
+    passiveCap: 10,
+    cap: 50,
+    coinsPerMinute: 60,
+    intervalMs: 1000,
   })
   const wallet = new WalletService(rules, () => now)
   const member = user(['member'], 0)
@@ -77,7 +80,7 @@ test('spend deducts member coins and leaves admin balance untouched', () => {
   assert.equal(admin.balance, 0)
 })
 test('reward coins are uncapped by passive income and spent after passive coins', () => {
-  const rules = createRules({ initialBalance: 0, pipeline: { passiveCap: 10, walletCap: 1_000, coinsPerMinute: 60 } })
+  const rules = createRules({ initialBalance: 0, passiveCap: 10, cap: 1_000, coinsPerMinute: 60, intervalMs: 1000 })
   const wallet = new WalletService(rules, () => 0)
   const member = user(['member'], 10)
   member.coinAt = 0

@@ -11,6 +11,7 @@ import { useActionFeedback } from '../game/hooks/use-action-feedback'
 import { useGameSession } from '../game/hooks/use-game-session'
 import type { Checkpoint, Wallet } from '../game/model/types'
 import { RoomChatSidebar } from '../game/pipeline/room-chat-sidebar'
+import { checkpointSpendCoinsFrom } from '../game/pipeline/model/frame'
 import { RoomDecisions } from '../game/pipeline/room-decisions'
 import { RoomParticipants } from '../game/pipeline/room-participants'
 import gameStyles from '../game/game-shell.module.css'
@@ -546,7 +547,7 @@ export function MuralRoom() {
                 checkpoints={detail.snapshots}
                 governance={governance}
                 rules={null}
-                checkpointSpendCoins={rules?.checkpointSpendCoins}
+                checkpointSpendCoins={checkpointSpendCoinsFrom(live.rawRules)}
                 renderCheckpointPreview={(checkpoint: Checkpoint) =>
                   rules ? (
                     <SnapshotPreview

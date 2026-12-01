@@ -20,7 +20,7 @@ The catalog has **36** elements. One **5×5** core has **12** input ports, so la
 | Ownership at create | Starter chunk only. Grass neighbor is preview (buy to play). Satellite chunks stay void until previewed/bought |
 | Generation | Owned chunks plus edge previews materialize at create. Satellite cores spawn when their reserved chunk enters preview |
 
-`[pipeline]` keys:
+`pipeline.toml` keys:
 
 | Key | Default | Role |
 | :--- | ---: | :--- |
@@ -37,13 +37,13 @@ Locked design (implementation may land with docs). **Satellite cores in ring 3�
 | Topic | Rule |
 | :--- | :--- |
 | Eligible chunks | Generated chunks with Chebyshev distance **> 4** from the starter chunk (beyond the satellite ring) |
-| Roll | At generation, each eligible chunk rolls `optional_core_spawn_chance_percent` from `[pipeline]` to **reserve** an optional core site |
+| Roll | At generation, each eligible chunk rolls `optional_core_spawn_chance_percent` from `pipeline.toml` to **reserve** an optional core site |
 | Visibility | Reserved sites stay void until the chunk is **owned** (pooled buy complete) |
 | Purchase | After ownership, players fund a **flat** `optional_core_cost` (default **400**) from the same pooled wallet pattern as chunk buy; the core **spawns only when the pool meets that price** |
 | Footprint | Same **5×5** core, **12** inputs, agnostic ports, **room-global** demand quotas as central and satellite cores |
 | Cap | No fixed cap beyond map extent and spawn rolls — not part of the retired 9-core victory plan |
 
-`[pipeline]` keys:
+`pipeline.toml` keys:
 
 | Key | Default | Role |
 | :--- | ---: | :--- |
