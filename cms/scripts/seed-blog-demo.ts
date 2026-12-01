@@ -160,7 +160,7 @@ async function main() {
         email: 'revisor@gnuverse.local',
         username: 'rui_revisor',
         name: 'Rui Revisor',
-        role: 'reviewer' as const,
+        role: 'editor' as const,
         showOnAbout: true,
         aboutOrder: 2,
         aboutBio:

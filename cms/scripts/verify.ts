@@ -70,10 +70,10 @@ try {
       username: 'revisor_teste',
       email: 'reviewer@example.test',
       password: randomBytes(24).toString('hex'),
-      role: 'reviewer',
+      role: 'editor',
     },
   })
-  assert.equal(reviewer.role, 'reviewer')
+  assert.equal(reviewer.role, 'editor')
 
   const editor = await payload.create({
     collection: 'users',
@@ -117,7 +117,7 @@ try {
   assert.equal(author2.role, 'author')
 
   // 3. Bloquear registro não autenticado tentando obter papéis privilegiados.
-  for (const privilegedRole of ['editor', 'reviewer', 'admin'] as const) {
+  for (const privilegedRole of ['editor', 'admin'] as const) {
     await assert.rejects(
       payload.create({
         collection: 'users',

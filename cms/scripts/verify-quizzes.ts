@@ -43,7 +43,7 @@ try {
           username: name,
           email: `${name}@example.test`,
           password,
-          role: name === 'reviewer' ? 'reviewer' : 'author',
+          role: name === 'reviewer' ? 'editor' : 'author',
         },
       }),
     )

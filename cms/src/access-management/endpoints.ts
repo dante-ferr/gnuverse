@@ -4,7 +4,7 @@ import { parseCookies } from 'payload/shared'
 import { can } from '../../../core/authz/policy.ts'
 import type { RoleEntry } from '../../../core/authz/file-role-store.ts'
 import { readRoleRegistry, RoleManagementError, updateRoleRegistry } from '../../../core/authz/manage-role-store.ts'
-import { cmsActor } from '../access'
+import { cmsActor, legacyCmsRoles } from '../access'
 
 export type AccountOption = { provider: 'cms' | 'game'; id: string; name: string; email: string; cmsUserId?: string }
 function requireUser(req: PayloadRequest) {
@@ -117,7 +117,7 @@ export const accessManagementEndpoints: Endpoint[] = [
       return saveRegistry(req, body.revision, (_, enabled) => {
         if (enabled) throw new RoleManagementError(409, 'A gestão compartilhada já está ativa.')
         return users.map((user) => ({ id: randomUUID(), name: user.name,
-          roles: user.role === 'admin' ? ['admin'] : user.role === 'editor' || user.role === 'reviewer' ? ['blog-editor'] : ['member'],
+          roles: [...legacyCmsRoles(user.role)],
           identities: [{ provider: 'cms', id: String(user.id) }],
         }))
       })

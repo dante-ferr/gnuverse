@@ -147,7 +147,7 @@ export interface User {
   /**
    * Papel editorial do blog. Com a gestão compartilhada ativa, use Pessoas e acessos para papéis válidos em todo o site. Participante (member) é o cadastro público do jogo.
    */
-  role: 'admin' | 'reviewer' | 'editor' | 'author' | 'member';
+  role: 'admin' | 'editor' | 'author' | 'member';
   /**
    * Marca esta conta como integrante do grupo na página pública /sobre/.
    */

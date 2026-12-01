@@ -7,6 +7,7 @@ import * as migration_20261118_120000_username_login from './20261118_120000_use
 import * as migration_20261124_120000_quizzes from './20261124_120000_quizzes';
 import * as migration_20261124_130000_quiz_titles from './20261124_130000_quiz_titles';
 import * as migration_20261126_120000_about_profile_blog_interactions from './20261126_120000_about_profile_blog_interactions';
+import * as migration_20261201_120000_drop_reviewer_role from './20261201_120000_drop_reviewer_role';
 
 export const migrations = [
   {
@@ -53,5 +54,10 @@ export const migrations = [
     up: migration_20261126_120000_about_profile_blog_interactions.up,
     down: migration_20261126_120000_about_profile_blog_interactions.down,
     name: '20261126_120000_about_profile_blog_interactions',
+  },
+  {
+    up: migration_20261201_120000_drop_reviewer_role.up,
+    down: migration_20261201_120000_drop_reviewer_role.down,
+    name: '20261201_120000_drop_reviewer_role',
   },
 ];

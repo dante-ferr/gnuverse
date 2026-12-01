@@ -86,7 +86,6 @@ export const Users: CollectionConfig = {
       admin: { description: 'Papel editorial do blog. Com a gestão compartilhada ativa, use Pessoas e acessos para papéis válidos em todo o site. Participante (member) é o cadastro público do jogo.' },
       options: [
         { label: 'Administrador', value: 'admin' },
-        { label: 'Revisor', value: 'reviewer' },
         { label: 'Editor', value: 'editor' },
         { label: 'Autor', value: 'author' },
         { label: 'Participante', value: 'member' },

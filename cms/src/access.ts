@@ -4,9 +4,10 @@ import { environmentActorRoles } from '../../core/authz/file-role-store.ts'
 
 type CMSUser = { id: string | number; role?: string } | null | undefined
 
-function legacyCmsRoles(role: string | undefined): Actor['roles'] {
+/** Maps the CMS `role` select (admin | editor | author | member) to shared roles. */
+export function legacyCmsRoles(role: string | undefined): Actor['roles'] {
   if (role === 'admin') return ['admin']
-  if (role === 'editor' || role === 'reviewer') return ['blog-editor']
+  if (role === 'editor') return ['blog-editor']
   return ['member']
 }
 
@@ -28,7 +29,7 @@ export const isAdmin: RequestCheck = ({ req }) =>
 export const isReviewer: RequestCheck = ({ req }) =>
   can(cmsActor(req.user), 'article:manage')
 export const isAuthor: RequestCheck = ({ req }) =>
-  !isReviewer({ req }) && (req.user?.role === 'author' || req.user?.role === 'member')
+  !isReviewer({ req }) && can(cmsActor(req.user), 'article:submit')
 export const canCreateArticle: RequestCheck = ({ req }) =>
   isReviewer({ req }) || isAuthor({ req })
 

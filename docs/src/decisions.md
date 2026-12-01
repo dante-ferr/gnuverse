@@ -18,7 +18,7 @@ Articles and covers live in the database/storage. Publishing triggers a deploy h
 
 ## 4. Mandatory editorial flow
 
-Roles `author` / `reviewer` / `admin`. Authors submit via `/blog/`; only reviewer/admin publish in `/admin`. Flow: `draft` → `in_review` → `changes_requested` or `approved` → `_status: published`.
+CMS `role` select: `admin` / `editor` / `author` / `member`. It maps to shared roles (`admin`, `blog-editor`, `member`); `author` and `member` both hold `article:submit` (submit via `/blog/`), while only `blog-editor`/`admin` (`article:manage`) publish in `/admin`. Flow: `draft` → `in_review` → `changes_requested` or `approved` → `_status: published`.
 
 ## 5. Single account
 
