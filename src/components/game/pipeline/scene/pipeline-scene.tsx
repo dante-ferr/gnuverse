@@ -1,5 +1,7 @@
 'use client'
 
+import { pinchStep } from './pinch-step'
+
 import { CoinIcon } from '../../coin-icon'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { BeltRecord, PipelineFrame, PipelineRules, PresencePlayer } from '../model/frame.ts'
@@ -48,6 +50,8 @@ type ChunkBuyAnchor = {
   y: number
 }
 
+export type TouchTool = 'move' | 'build' | 'erase'
+
 type Props = {
   roomId: string
   frame: PipelineFrame | null
@@ -69,6 +73,7 @@ type Props = {
   /** Number hotkeys (1–9, 0) select a placeable structure. */
   onSelectStructure: (id: string) => void
   /** Bumped when sidebar Girar (or similar) changes place options. */
+  touchTool?: TouchTool
   placeEpoch?: number
 }
 
@@ -107,12 +112,16 @@ export function PipelineScene({
   onRemove,
   onSelectStructure,
   placeEpoch = 0,
+  touchTool = 'build',
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const cameraRef = useRef(new GridCamera(24, 24))
   const frameRef = useRef(frame)
   const rulesRef = useRef(rules)
   const structureIdRef = useRef(structureId)
+  const touchToolRef = useRef(touchTool)
+  const lastInputWasTouch = useRef(false)
+  touchToolRef.current = touchTool
   const userIdRef = useRef(userId)
   const onSelectStructureRef = useRef(onSelectStructure)
   const originChunkRef = useRef<{ cx: number; cy: number } | null>(null)
@@ -224,8 +233,11 @@ export function PipelineScene({
     const timeMs = performance.now()
     syncPacketMotion(packetMotion.current, current, palette, timeMs, cellSize)
     const bounds = camera.visibleCellBounds(view.width, view.height, cellSize, 3)
+    // Navigation still needs the pointer for authorship and chunk contributions.
+    const showBuildPreview = !pan.current && !multiTouch.current &&
+      (!lastInputWasTouch.current || touchToolRef.current === 'build')
     const rotation =
-      !placement.current && !eraseStroke.current && userIdRef.current
+      showBuildPreview && !placement.current && !eraseStroke.current && userIdRef.current
         ? hoverRotation(structureIdRef.current, current, camera, lastPointer.current)
         : null
     const hidden = pendingRemovals.current
@@ -243,7 +255,7 @@ export function PipelineScene({
     )
     const strokePreview = placement.current?.previewBelts() ?? []
     const hoverGhost =
-      !placement.current && !eraseStroke.current && !rotation
+      showBuildPreview && !placement.current && !eraseStroke.current && !rotation
         ? hoverStructureGhost(structureIdRef.current, current, camera, lastPointer.current)
         : null
     const preview = [...strokePreview, ...(hoverGhost?.belts ?? [])]
@@ -391,7 +403,7 @@ export function PipelineScene({
         packetMotion.current,
       )
       const structureHints =
-        getStructure(structureIdRef.current)?.placementHints?.() ?? []
+        showBuildPreview ? (getStructure(structureIdRef.current)?.placementHints?.() ?? []) : []
       const hintCells = [
         ...structureHints,
         ...(hoverGhost?.hintCells ?? []),
@@ -548,6 +560,11 @@ export function PipelineScene({
 
     const syncView = () => {
       const rect = canvas.getBoundingClientRect()
+      const previous = viewSize.current
+      const camera = cameraRef.current
+      if (camera.hasView && rect.width > 0 && rect.height > 0 && previous.width > 0 && previous.height > 0) {
+        camera.pan((rect.width - previous.width) / 2, (rect.height - previous.height) / 2)
+      }
       viewSize.current = { width: rect.width, height: rect.height, left: rect.left, top: rect.top }
       requestPaint()
     }
@@ -590,6 +607,7 @@ export function PipelineScene({
   const pendingRemovals = useRef(emptyPendingRemovals())
   const pan = useRef<{ x: number; y: number } | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const multiTouch = useRef(false)
   const heldKeys = useRef(new Set<string>())
   const deleteModeHeld = useRef(false)
 
@@ -860,11 +878,9 @@ export function PipelineScene({
   const beginPan = (event: { clientX: number; clientY: number }) => {
     pan.current = { x: event.clientX, y: event.clientY }
     placement.current = null
-    if (eraseStroke.current) {
-      eraseStroke.current = null
-      revertPendingRemovals()
-    }
+    eraseStroke.current = null
     cancelLongPress()
+    requestPaint()
   }
 
   const beginErase = (event: ReactPointerEvent<HTMLCanvasElement>, cell: { x: number; y: number }) => {
@@ -946,6 +962,22 @@ export function PipelineScene({
     eraseStroke.current = null
   }
 
+  const cancelPointer = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (event.pointerType === 'touch') {
+      if (!pointers.current.delete(event.pointerId)) return
+      if (!pointers.current.size) multiTouch.current = false
+    }
+    pan.current = null
+    placement.current = null
+    eraseStroke.current = null
+    cancelLongPress()
+    requestPaint()
+  }
+
+  useEffect(() => () => {
+    if (longPress.current.timer) clearTimeout(longPress.current.timer)
+  }, [])
+
   return (
     <div className={styles.sceneStack}>
       <canvas
@@ -955,38 +987,77 @@ export function PipelineScene({
           event.preventDefault()
         }}
         onPointerDown={(event) => {
-          pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
-          if (event.button === 1 || event.shiftKey || pointers.current.size > 1) {
+          const touch = event.pointerType === 'touch'
+          if (touch || !pointers.current.size) lastInputWasTouch.current = touch
+          if (touch) {
+            event.currentTarget.setPointerCapture(event.pointerId)
+            pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+            if (pointers.current.size > 1) {
+              multiTouch.current = true
+              lastPointer.current = null
+              beginPan(event)
+              return
+            }
+          } else if (multiTouch.current || pointers.current.size) return
+          if (event.button === 1 || event.shiftKey || (touch && touchTool === 'move')) {
+            event.currentTarget.setPointerCapture(event.pointerId)
             beginPan(event)
+            if (touch) {
+              const view = viewSize.current
+              lastPointer.current = { x: event.clientX - view.left, y: event.clientY - view.top }
+              const cell = localCell(event)
+              const current = frameRef.current
+              const target = cell && current
+                ? beltAt(current, cell) ?? machineBlameAt(current, cell, pendingRemovals.current)
+                : null
+              pinnedBlame.current = null
+              if (target) scheduleLongPress(target, event.clientX, event.clientY)
+              requestPaint()
+            }
             return
           }
-          if (event.button === 2 || (event.button === 0 && deleteModeHeld.current)) {
+          if (event.button === 2 || (event.button === 0 && (deleteModeHeld.current || (touch && touchTool === 'erase')))) {
             event.preventDefault()
             const target = localCell(event)
             if (target) beginErase(event, target)
             return
           }
-          if (event.button !== 0) return
-          const cell = localCell(event)
-          beginPlace(event, cell)
+          if (event.button === 0) {
+            if (touch) {
+              const view = viewSize.current
+              lastPointer.current = { x: event.clientX - view.left, y: event.clientY - view.top }
+            }
+            beginPlace(event, localCell(event))
+          }
         }}
         onPointerMove={(event) => {
           const view = viewSize.current
-          lastPointer.current = { x: event.clientX - view.left, y: event.clientY - view.top }
-          if (pointers.current.size >= 2) {
-            const points = [...pointers.current.values()]
-            const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
-            const previous = pinchDistance.current
-            if (previous) {
-              cameraRef.current.zoomAt(view.width / 2, view.height / 2, distance / previous, cellSize)
-              scheduleCameraSave()
+          const touches = pointers.current
+          const previous = touches.get(event.pointerId)
+          if (previous) {
+            const next = { x: event.clientX, y: event.clientY }
+            touches.set(event.pointerId, next)
+            if (multiTouch.current) {
+              const other = touches.size === 2
+                ? [...touches.entries()].find(([id]) => id !== event.pointerId)?.[1]
+                : undefined
+              if (other) {
+                const gesture = pinchStep(previous, next, other)
+                cameraRef.current.zoomAt(gesture.x - view.left, gesture.y - view.top, gesture.scale, cellSize)
+                cameraRef.current.pan(gesture.dx, gesture.dy)
+                scheduleCameraSave()
+              }
+              return
             }
-            pinchDistance.current = distance
-            return
-          }
-          pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+          } else if (event.pointerType === 'touch' || touches.size) return
+          lastInputWasTouch.current = event.pointerType === 'touch'
+          lastPointer.current = { x: event.clientX - view.left, y: event.clientY - view.top }
           if (pan.current) {
-            cameraRef.current.pan(event.clientX - pan.current.x, event.clientY - pan.current.y)
+            const dx = event.clientX - pan.current.x
+            const dy = event.clientY - pan.current.y
+            if (previous && Math.hypot(dx, dy) < 8 && longPress.current.timer) return
+            cancelLongPress()
+            cameraRef.current.pan(dx, dy)
             pan.current = { x: event.clientX, y: event.clientY }
             scheduleCameraSave()
             return
@@ -1006,11 +1077,14 @@ export function PipelineScene({
           requestPaint()
         }}
         onPointerUp={(event) => {
-          if (eraseStroke.current || placement.current) {
-            canvasRef.current?.releasePointerCapture(event.pointerId)
+          if (event.pointerType === 'touch' && !pointers.current.delete(event.pointerId)) return
+          if (multiTouch.current) {
+            if (!pointers.current.size) {
+              multiTouch.current = false
+              pan.current = null
+            }
+            return
           }
-          pointers.current.delete(event.pointerId)
-          pinchDistance.current = null
           pan.current = null
           if (eraseStroke.current) {
             commitErase()
@@ -1027,7 +1101,10 @@ export function PipelineScene({
           const request = done?.finish() ?? null
           if (request) onPlace(request)
         }}
+        onPointerCancel={cancelPointer}
+        onLostPointerCapture={cancelPointer}
         onPointerLeave={(event) => {
+          if (event.pointerType === 'touch') return
           // Keep placement capture active; only erase cancels when leaving the canvas.
           if (eraseStroke.current) {
             canvasRef.current?.releasePointerCapture(event.pointerId)
@@ -1145,8 +1222,6 @@ export function PipelineScene({
     </div>
   )
 }
-
-const pinchDistance = { current: null as number | null }
 
 function withCamera(
   ctx: CanvasRenderingContext2D,

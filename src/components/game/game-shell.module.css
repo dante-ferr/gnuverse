@@ -2167,50 +2167,111 @@
     grid-template-columns: minmax(0, 1fr) 260px;
   }
 }
-@media (max-width: 720px) {
-  .pipelinePlay {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) auto auto;
-  }
+.mobileRoomControls {
+  display: none;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .pipelinePlay,
   .pipelinePlay:has(.chatSidebarCollapsed) {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) 36px auto;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
-  .sceneViewport {
-    order: 1;
+  .pipelinePlay > .sceneViewport {
+    grid-area: 1 / 1;
   }
-  .chatSidebar {
-    order: 2;
-    max-height: 34dvh;
-    border-right: 0;
+  .pipelinePlay > :is(.gameSidebar, .chatSidebar) {
+    display: none;
+    grid-area: 1 / 1;
+    align-self: end;
+    z-index: 5;
+    width: 100%;
+    max-height: min(100%, 48dvh);
+    background: var(--surface);
+    border: 0;
     border-top: 1px solid var(--line);
-    padding: 8px 10px 12px;
   }
-  .chatSidebarCollapsed {
-    max-height: none;
-    height: 36px;
-    padding: 0;
-    border-top: 1px solid var(--line);
+  .pipelinePlay[data-mobile-panel='game'] > .gameSidebar,
+  .pipelinePlay[data-mobile-panel='chat'] > .chatSidebar {
+    display: flex;
   }
   .chatSidebarCollapsed .chatSidebarExpandRail {
     flex-direction: row;
-    padding: 0 12px;
     gap: 10px;
   }
   .chatSidebarCollapsed .chatSidebarRailLabel {
     writing-mode: horizontal-tb;
-    text-transform: none;
-    letter-spacing: -0.02em;
-    font-size: 11px;
   }
-  .gameSidebar {
-    order: 3;
-    max-height: 34dvh;
-    border-left: 0;
+  .mobileRoomControls {
+    grid-area: 2 / 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 4px 8px max(4px, env(safe-area-inset-bottom));
+    background: var(--surface);
     border-top: 1px solid var(--line);
   }
-  .actionButtons {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .mobileRoomControls > div {
+    display: flex;
+    gap: 4px;
+  }
+  .mobileRoomControls button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .mobileRoomControls button:is([aria-pressed='true'], [aria-expanded='true']) {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .mobileRoomControls button[aria-pressed='true'] {
+    font-weight: 700;
+  }
+  .gameSidebar :is(.tabs button, .gameHelpButton, .structureItem, .editModeButton),
+  .chatSidebar :is(input, textarea, button) {
+    min-height: 44px;
+  }
+  .chatSidebar :is(input, textarea) {
+    font-size: 16px;
+  }
+  .gameShell > .gameTopBar {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 6px 10px;
+  }
+  .gameShell .gameTopBar .detailToolbar {
+    order: 1;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 0;
+    border: 0;
+  }
+  .gameShell .gameTopBar .account {
+    width: auto;
+    min-width: 0;
+    margin-left: auto;
+    padding-left: 0;
+    border: 0;
+  }
+  .gameShell .accountLine {
+    min-width: 0;
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .gameShell .detailToolbar .connection {
+    width: auto;
+    order: 0;
+    margin: 0;
+    padding: 0;
   }
 }
 @media (max-width: 640px) {

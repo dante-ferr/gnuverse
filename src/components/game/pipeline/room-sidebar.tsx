@@ -12,9 +12,11 @@ import { CombinerPlaceControls } from './combiner-place-controls'
 import { GameHelpOverlay } from './game-help-overlay'
 import styles from '../game-shell.module.css'
 
-type SidebarPage = 'jogo' | 'participantes' | 'decisoes'
+export type SidebarPage = 'jogo' | 'participantes' | 'decisoes'
 
 type Props = {
+  page: SidebarPage
+  onPageChange: (page: SidebarPage) => void
   frame: PipelineFrame | null
   rules: PipelineRules | null
   structureId: string
@@ -44,6 +46,8 @@ const pages: { id: SidebarPage; label: string }[] = [
 
 /** Three-page room sidebar (Jogo, Participantes, Decisões). */
 export function RoomSidebar({
+  page,
+  onPageChange,
   frame,
   rules,
   structureId,
@@ -64,7 +68,6 @@ export function RoomSidebar({
   onError,
   onOpenTutorial,
 }: Props) {
-  const [page, setPage] = useState<SidebarPage>('jogo')
   const [helpOpen, setHelpOpen] = useState(false)
 
   return (
@@ -77,7 +80,7 @@ export function RoomSidebar({
               type="button"
               role="tab"
               aria-selected={page === item.id}
-              onClick={() => setPage(item.id)}
+              onClick={() => onPageChange(item.id)}
             >
               {item.label}
             </button>

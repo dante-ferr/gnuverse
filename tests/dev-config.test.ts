@@ -25,3 +25,13 @@ test('development uses distinct default ports and rejects invalid or colliding p
     assert.throws(() => getDevConfig({ GAME_PORT }), /porta/)
   }
 })
+
+test('LAN mode advertises reachable endpoints and keeps readiness checks local', () => {
+  const config = getDevConfig({ DEV_LAN_HOST: '192.168.1.50', CMS_PORT: '4311' })
+  assert.equal(config.gameURL, 'http://localhost:3002')
+  assert.equal(config.publicGameURL, 'http://192.168.1.50:3002')
+  assert.equal(config.publicCmsURL, 'http://192.168.1.50:4311')
+  assert.equal(config.siteURL, 'http://192.168.1.50:3000')
+  assert.ok(config.allowedOrigins.split(',').includes('http://192.168.1.50:3000'))
+  assert.throws(() => getDevConfig({ DEV_LAN_HOST: 'http://192.168.1.50' }), /IPv4/)
+})
