@@ -126,7 +126,7 @@ function isDuplicateKeyError(error: unknown): boolean {
 
 export const blogInteractionEndpoints: Endpoint[] = [
   {
-    path: '/articles/:slug/interactions',
+    path: '/blog/articles/:slug/interactions',
     method: 'get',
     handler: async (req) => {
       const slug = getRouteParam(req, 'slug')
@@ -174,7 +174,7 @@ export const blogInteractionEndpoints: Endpoint[] = [
     },
   },
   {
-    path: '/articles/:slug/like',
+    path: '/blog/articles/:slug/like',
     method: 'post',
     handler: async (req) => {
       if (!req.user) {
@@ -253,7 +253,7 @@ export const blogInteractionEndpoints: Endpoint[] = [
     },
   },
   {
-    path: '/articles/:slug/comments',
+    path: '/blog/articles/:slug/comments',
     method: 'post',
     handler: async (req) => {
       if (!req.user) {
@@ -340,7 +340,7 @@ export const blogInteractionEndpoints: Endpoint[] = [
     },
   },
   {
-    path: '/articles/:slug/comments/:id',
+    path: '/blog/articles/:slug/comments/:id',
     method: 'delete',
     handler: async (req) => {
       if (!req.user) {

@@ -103,7 +103,7 @@ export async function fetchArticleInteractions(
   if (token) headers.Authorization = `Bearer ${token}`
 
   const response = await fetch(
-    `${cmsUrl}/api/articles/${encodeURIComponent(slug)}/interactions`,
+    `${cmsUrl}/api/blog/articles/${encodeURIComponent(slug)}/interactions`,
     {
       headers,
       signal: AbortSignal.timeout(30000),
@@ -133,7 +133,7 @@ export async function toggleArticleLike(
 ): Promise<{ likesCount: number; likedByMe: boolean }> {
   const cmsUrl = requireCmsUrl()
   const response = await fetch(
-    `${cmsUrl}/api/articles/${encodeURIComponent(slug)}/like`,
+    `${cmsUrl}/api/blog/articles/${encodeURIComponent(slug)}/like`,
     {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
@@ -159,7 +159,7 @@ export async function createArticleComment(
 ): Promise<ArticleComment> {
   const cmsUrl = requireCmsUrl()
   const response = await fetch(
-    `${cmsUrl}/api/articles/${encodeURIComponent(slug)}/comments`,
+    `${cmsUrl}/api/blog/articles/${encodeURIComponent(slug)}/comments`,
     {
       method: 'POST',
       headers: {
@@ -190,7 +190,7 @@ export async function deleteArticleComment(
 ): Promise<void> {
   const cmsUrl = requireCmsUrl()
   const response = await fetch(
-    `${cmsUrl}/api/articles/${encodeURIComponent(slug)}/comments/${encodeURIComponent(commentId)}`,
+    `${cmsUrl}/api/blog/articles/${encodeURIComponent(slug)}/comments/${encodeURIComponent(commentId)}`,
     {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
