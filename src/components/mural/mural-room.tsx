@@ -31,7 +31,6 @@ const pages: { id: SidebarPage; label: string }[] = [
 
 const toolList: { id: MuralTool; label: string; hotkey: string; iconSrc: string }[] = [
   { id: 'pencil', label: 'Lápis', hotkey: 'D', iconSrc: '/mural/tool-pencil.svg' },
-  { id: 'eraser', label: 'Borracha', hotkey: 'E', iconSrc: '/mural/tool-eraser.svg' },
   { id: 'bucket', label: 'Balde', hotkey: 'F', iconSrc: '/mural/tool-bucket.svg' },
   { id: 'move', label: 'Mover', hotkey: 'M', iconSrc: '/mural/tool-move.svg' },
 ]
@@ -143,21 +142,13 @@ export function MuralRoom() {
       }
       const next = new Map(stagedRef.current)
       const added: [number, number | undefined][] = []
-      const canvas = live.pixels.current
       for (const index of indices) {
         const before = next.get(index)
-        if (tool === 'eraser') {
-          // Erasing drops a staged pixel, or stages blank over a painted one.
-          if (before !== undefined) next.delete(index)
-          else if (canvas && canvas[index] !== 0) next.set(index, 0)
-          else continue
-        } else {
-          if (before === undefined && next.size >= maxPixels) {
-            feedback.setNotice(`Limite de ${maxPixels} pixels por confirmação.`)
-            break
-          }
-          next.set(index, color)
+        if (before === undefined && next.size >= maxPixels) {
+          feedback.setNotice(`Limite de ${maxPixels} pixels por confirmação.`)
+          break
         }
+        next.set(index, color)
         added.push([index, before])
       }
       if (start || strokes.current.length === 0) strokes.current.push(added)
@@ -165,7 +156,7 @@ export function MuralRoom() {
       stagedRef.current = next
       setStaged(next)
     },
-    [color, tool, maxPixels, session.user, feedback, live.pixels],
+    [color, maxPixels, session.user, feedback],
   )
 
   const undoStroke = () => {

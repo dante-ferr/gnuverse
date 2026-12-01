@@ -4,7 +4,7 @@ import { useEffect, useRef, type MutableRefObject } from 'react'
 import type { CanvasPatchListener, PresencePlayer } from './use-mural-room'
 import styles from './mural.module.css'
 
-export type MuralTool = 'move' | 'pencil' | 'eraser' | 'bucket'
+export type MuralTool = 'move' | 'pencil' | 'bucket'
 
 type Props = {
   size: number

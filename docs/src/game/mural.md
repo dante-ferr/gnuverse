@@ -47,11 +47,10 @@ cooldown: coins are the only limit. The coins are the same account wallet as
 Open Pipeline.
 
 Tools (sidebar panel with the Open Pipeline structure-list styling, and the bottom bar on phones), with hotkeys: **Lápis** `D`
-(stage pixels in the selected color), **Borracha** `E` (unstage a staged pixel, or
-stage blank over a painted one) **Balde** `F` (flood-fill the contiguous region
+(stage pixels in the selected color; there is no eraser, paint with the background color instead), **Balde** `F` (flood-fill the contiguous region
 under the cursor with the selected color, capped at `max_pixels_per_paint`) and **Mover** `M` (pan; holding `Shift` pans
 temporarily without changing the tool).
-**Desfazer** reverts the last stroke, including erased pixels. While the pointer
+**Desfazer** reverts the last stroke. While the pointer
 is over the **Pintar** confirm button, staged pixel clusters get a moving dashed
 outline (one outline per touching cluster, not per pixel).
 
