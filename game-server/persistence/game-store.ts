@@ -18,7 +18,11 @@ export type PostgresPoolLike = {
 function normalizeState(saved: Partial<State> & { towers?: State['rooms'] } | undefined): State {
   // Legacy key from pre-pipeline saves (rooms were stored as `towers`).
   // Sessions belong to the identity issuer; stored hashes confer no access.
+  const { towers: _legacyRooms, ...rest } = saved ?? {}
   return {
+    // Keep keys this build does not know: an older build started on a newer
+    // database (e.g. after a branch switch under `make dev`) must not drop them.
+    ...rest,
     users: saved?.users ?? {},
     sessions: {},
     rooms: saved?.rooms ?? saved?.towers ?? {},
