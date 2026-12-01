@@ -50,7 +50,9 @@ Sign in at `/admin` or `/login` with those credentials. Change them in `cms/.env
 
 `make cms-reset` wipes the local SQLite DB and media, then applies the demo seed. If the CMS is still running, stop and restart it so it opens the new database file.
 
-Ctrl+C stops CMS, game, and site. Useful commands: `make test-blog`, `make check`, `make build`, `make preview`, `make cms-reset`, `make mailpit`, `make help`.
+`make reset` resets everything local in one step: it wipes the game DB (rooms, murals, game profiles), wipes the CMS DB and media, then applies the CMS demo seed and the game demo seed (murals painted by the demo accounts). Stop `make dev` first; the game server holds a lock on its database and the reset refuses to run while it is up. Use `make cms-reset` or `make game-reset` to reset only one side.
+
+Ctrl+C stops CMS, game, and site. Useful commands: `make test-blog`, `make check`, `make build`, `make preview`, `make reset`, `make mailpit`, `make help`.
 
 Default ports: site `3000`, CMS `3001`, game `3002`. Override per run: `CMS_PORT=3011 SITE_PORT=3010 GAME_PORT=3012 make dev`.
 
