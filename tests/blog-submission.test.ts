@@ -295,3 +295,35 @@ test('validateMediaUploadFile valida formato e limite de 4 MB', () => {
     assert.match(wrongType.error, /JPEG, PNG ou WebP/)
   }
 })
+
+test('plainTextToLexical interpreta blocos separados por quebra simples e mídia inline', () => {
+  const input = [
+    '*Itálico* e **negrito** funcionando!',
+    '# grande',
+    '## pequeno',
+    '- 1',
+    '- 2',
+    '1. one',
+    '2. two',
+    '> As I say to you',
+    '`$ ssh` ![Cloud](cms-media:5|http://localhost:3001/api/media/file/Cloud.jpg)',
+  ].join('\n')
+
+  const lexical = plainTextToLexical(input) as {
+    root: { children: Array<{ type: string; tag?: string; value?: unknown }> }
+  }
+  const summary = lexical.root.children.map((node) =>
+    node.tag ? `${node.type}:${node.tag}` : node.type,
+  )
+  assert.deepEqual(summary, [
+    'paragraph',
+    'heading:h1',
+    'heading:h2',
+    'list:ul',
+    'list:ol',
+    'quote',
+    'paragraph',
+    'upload',
+  ])
+  assert.equal(lexical.root.children.at(-1)?.value, 5)
+})

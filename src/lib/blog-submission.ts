@@ -198,6 +198,8 @@ function makeParagraphNode(text: string) {
   }
 }
 
+const INLINE_MEDIA_TOKEN_RE = /!\[([^\]]*)\]\(cms-media:([^)\s]+)\)/g
+
 function parseMediaToken(line: string): Record<string, unknown> | null {
   const match = /^!\[([^\]]*)\]\(cms-media:([^)\s]+)\)$/.exec(line.trim())
   if (!match) return null
@@ -216,65 +218,119 @@ function parseMediaToken(line: string): Record<string, unknown> | null {
   }
 }
 
+function splitLineAroundMedia(line: string): Array<
+  | { kind: 'text'; value: string }
+  | { kind: 'upload'; node: Record<string, unknown> }
+> {
+  const segments: Array<
+    | { kind: 'text'; value: string }
+    | { kind: 'upload'; node: Record<string, unknown> }
+  > = []
+  let cursor = 0
+  for (const match of line.matchAll(INLINE_MEDIA_TOKEN_RE)) {
+    const start = match.index ?? 0
+    const before = line.slice(cursor, start).trim()
+    if (before) segments.push({ kind: 'text', value: before })
+    const uploadNode = parseMediaToken(match[0])
+    if (uploadNode) segments.push({ kind: 'upload', node: uploadNode })
+    cursor = start + match[0].length
+  }
+  const rest = line.slice(cursor).trim()
+  if (rest) segments.push({ kind: 'text', value: rest })
+  return segments
+}
+
 /**
  * Converte texto com formatação (Markdown simples + imagens anexadas) em
  * estrutura Lexical esperada pelo Payload CMS.
  */
 export function plainTextToLexical(text: string): SerializedEditorState {
-  const blocks = text
-    .split(/\r?\n\s*\r?\n+/)
-    .map((block) => block.trim())
-    .filter(Boolean)
-
+  const rawLines = text.split(/\r?\n/)
   const children: Array<Record<string, unknown>> = []
+  let paragraphLines: string[] = []
 
-  for (const block of blocks) {
-    const lines = block.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
-    if (lines.length === 1) {
-      const uploadNode = parseMediaToken(lines[0])
-      if (uploadNode) {
-        children.push(uploadNode)
-        continue
-      }
-      if (lines[0].startsWith('### ')) {
-        children.push({
-          type: 'heading',
-          version: 1,
-          tag: 'h3',
-          format: '',
-          indent: 0,
-          direction: 'ltr',
-          children: parseInlineNodes(lines[0].slice(4).trim()),
-        })
-        continue
-      }
-      if (lines[0].startsWith('## ')) {
-        children.push({
-          type: 'heading',
-          version: 1,
-          tag: 'h2',
-          format: '',
-          indent: 0,
-          direction: 'ltr',
-          children: parseInlineNodes(lines[0].slice(3).trim()),
-        })
-        continue
-      }
-    }
+  const flushParagraph = () => {
+    if (paragraphLines.length === 0) return
+    children.push(makeParagraphNode(paragraphLines.join(' ')))
+    paragraphLines = []
+  }
 
-    if (lines.every((line) => line.startsWith('> '))) {
-      children.push({
-        type: 'quote',
-        version: 1,
-        format: '',
-        indent: 0,
-        direction: 'ltr',
-        children: parseInlineNodes(lines.map((line) => line.slice(2).trim()).join(' ')),
-      })
+  let i = 0
+  while (i < rawLines.length) {
+    const trimmed = rawLines[i].trim()
+    if (!trimmed) {
+      flushParagraph()
+      i += 1
       continue
     }
 
-    if (lines.every((line) => /^[-*]\s+/.test(line))) {
+    // Standalone or inline cms-media token(s) on this line.
+    if (trimmed.includes('](cms-media:')) {
+      const segments = splitLineAroundMedia(trimmed)
+      if (segments.some((seg) => seg.kind === 'upload')) {
+        for (const seg of segments) {
+          if (seg.kind === 'upload') {
+            flushParagraph()
+            children.push(seg.node)
+          } else {
+            paragraphLines.push(seg.value)
+          }
+        }
+        flushParagraph()
+        i += 1
+        continue
+      }
+    }
+
+    // Headings (#, ##, ###)
+    const headingMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed)
+    if (headingMatch) {
+      flushParagraph()
+      const level = headingMatch[1].length
+      const tag = level === 1 ? 'h1' : level === 2 ? 'h2' : 'h3'
+      children.push({
+        type: 'heading',
+        version: 1,
+        tag,
+        format: '',
+        indent: 0,
+        direction: 'ltr',
+        children: parseInlineNodes(headingMatch[2].trim()),
+      })
+      i += 1
+      continue
+    }
+
+    // Blockquote (one or more consecutive lines starting with >)
+    if (/^>\s?/.test(trimmed)) {
+      flushParagraph()
+      const quoteLines: string[] = []
+      while (i < rawLines.length && /^>\s?/.test(rawLines[i].trim())) {
+        quoteLines.push(rawLines[i].trim().replace(/^>\s?/, '').trim())
+        i += 1
+      }
+      const quoteText = quoteLines.filter(Boolean).join(' ')
+      if (quoteText) {
+        children.push({
+          type: 'quote',
+          version: 1,
+          format: '',
+          indent: 0,
+          direction: 'ltr',
+          children: parseInlineNodes(quoteText),
+        })
+      }
+      continue
+    }
+
+    // Unordered list (one or more consecutive lines starting with - or *)
+    if (/^[-*]\s+/.test(trimmed)) {
+      flushParagraph()
+      const listItems: string[] = []
+      while (i < rawLines.length && /^[-*]\s+/.test(rawLines[i].trim())) {
+        listItems.push(rawLines[i].trim().replace(/^[-*]\s+/, '').trim())
+        i += 1
+      }
       children.push({
         type: 'list',
         version: 1,
@@ -284,20 +340,27 @@ export function plainTextToLexical(text: string): SerializedEditorState {
         format: '',
         indent: 0,
         direction: 'ltr',
-        children: lines.map((line, index) => ({
+        children: listItems.map((item, index) => ({
           type: 'listitem',
           version: 1,
           value: index + 1,
           format: '',
           indent: 0,
           direction: 'ltr',
-          children: parseInlineNodes(line.replace(/^[-*]\s+/, '').trim()),
+          children: parseInlineNodes(item),
         })),
       })
       continue
     }
 
-    if (lines.every((line) => /^\d+\.\s+/.test(line))) {
+    // Ordered list (one or more consecutive lines starting with 1., 2., ...)
+    if (/^\d+\.\s+/.test(trimmed)) {
+      flushParagraph()
+      const listItems: string[] = []
+      while (i < rawLines.length && /^\d+\.\s+/.test(rawLines[i].trim())) {
+        listItems.push(rawLines[i].trim().replace(/^\d+\.\s+/, '').trim())
+        i += 1
+      }
       children.push({
         type: 'list',
         version: 1,
@@ -307,21 +370,24 @@ export function plainTextToLexical(text: string): SerializedEditorState {
         format: '',
         indent: 0,
         direction: 'ltr',
-        children: lines.map((line, index) => ({
+        children: listItems.map((item, index) => ({
           type: 'listitem',
           version: 1,
           value: index + 1,
           format: '',
           indent: 0,
           direction: 'ltr',
-          children: parseInlineNodes(line.replace(/^\d+\.\s+/, '').trim()),
+          children: parseInlineNodes(item),
         })),
       })
       continue
     }
 
-    children.push(makeParagraphNode(lines.join(' ')))
+    paragraphLines.push(trimmed)
+    i += 1
   }
+
+  flushParagraph()
 
   return {
     root: {
@@ -373,7 +439,8 @@ function extractNodeText(node: unknown): string {
     return value ? `![Imagem](cms-media:${value})` : ''
   }
   if (record.type === 'heading') {
-    const prefix = record.tag === 'h3' ? '### ' : '## '
+    const prefix =
+      record.tag === 'h1' ? '# ' : record.tag === 'h3' ? '### ' : '## '
     const text = Array.isArray(record.children)
       ? record.children.map(extractInlineText).join('').trim()
       : ''

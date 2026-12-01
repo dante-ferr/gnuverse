@@ -1,8 +1,16 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from 'react'
 import { EditorialHeader } from '@/components/blog/editorial-header'
+import { MarkdownPreview } from '@/components/blog/markdown-preview'
 import { CenteredOverlay } from '@/components/overlay/centered-overlay'
 import { GAME_API_URL } from '@/components/game/api/game-api'
 import { useGameSession } from '@/components/game/hooks/use-game-session'
@@ -211,6 +219,7 @@ export function SubmissionPanel({
   const [summary, setSummary] = useState('')
   const [hashtagsInput, setHashtagsInput] = useState('')
   const [bodyText, setBodyText] = useState('')
+  const [editorTab, setEditorTab] = useState<'write' | 'preview'>('write')
   const [references, setReferences] = useState<ArticleReference[]>([])
 
   // Imagem de capa
@@ -585,34 +594,130 @@ export function SubmissionPanel({
     placeholder: string,
     linePrefix?: string,
   ) {
+    if (editorTab !== 'write') {
+      setEditorTab('write')
+      return
+    }
     const textarea = bodyTextareaRef.current
     if (!textarea) return
     const start = textarea.selectionStart ?? bodyText.length
     const end = textarea.selectionEnd ?? bodyText.length
     const selected = bodyText.slice(start, end)
 
-    let replacement: string
     if (linePrefix) {
-      const content = selected || placeholder
-      replacement = content
-        .split('\n')
-        .map((line) => `${linePrefix}${line}`)
-        .join('\n')
-      if (start > 0 && bodyText[start - 1] !== '\n') {
-        replacement = `\n\n${replacement}`
+      const lineStart = bodyText.lastIndexOf('\n', Math.max(0, start - 1)) + 1
+      const nextNewline = bodyText.indexOf('\n', end)
+      const lineEnd = nextNewline === -1 ? bodyText.length : nextNewline
+      const block = bodyText.slice(lineStart, lineEnd)
+
+      if (!block.trim()) {
+        const replacement = `${linePrefix}${placeholder}`
+        const nextText =
+          bodyText.slice(0, lineStart) + replacement + bodyText.slice(lineEnd)
+        setBodyText(nextText)
+        requestAnimationFrame(() => {
+          textarea.focus()
+          textarea.setSelectionRange(
+            lineStart + linePrefix.length,
+            lineStart + replacement.length,
+          )
+        })
+        return
       }
-    } else {
-      replacement = `${before}${selected || placeholder}${after}`
+
+      const lines = block.split('\n')
+      const allPrefixed = lines.every((line) => line.startsWith(linePrefix))
+      const transformed = lines
+        .map((line) =>
+          allPrefixed ? line.slice(linePrefix.length) : `${linePrefix}${line}`,
+        )
+        .join('\n')
+      const nextText =
+        bodyText.slice(0, lineStart) + transformed + bodyText.slice(lineEnd)
+      setBodyText(nextText)
+      requestAnimationFrame(() => {
+        textarea.focus()
+        textarea.setSelectionRange(lineStart, lineStart + transformed.length)
+      })
+      return
     }
 
+    // Unwrap if the surrounding text already has the markers.
+    const surrounded =
+      before.length > 0 &&
+      start >= before.length &&
+      bodyText.slice(start - before.length, start) === before &&
+      bodyText.slice(end, end + after.length) === after
+    if (surrounded) {
+      const nextText =
+        bodyText.slice(0, start - before.length) +
+        selected +
+        bodyText.slice(end + after.length)
+      setBodyText(nextText)
+      requestAnimationFrame(() => {
+        textarea.focus()
+        textarea.setSelectionRange(
+          start - before.length,
+          end - before.length,
+        )
+      })
+      return
+    }
+
+    // Unwrap if the selection itself starts and ends with the markers.
+    if (
+      before.length > 0 &&
+      selected.length >= before.length + after.length &&
+      selected.startsWith(before) &&
+      selected.endsWith(after)
+    ) {
+      const unwrapped = selected.slice(before.length, selected.length - after.length)
+      const nextText = bodyText.slice(0, start) + unwrapped + bodyText.slice(end)
+      setBodyText(nextText)
+      requestAnimationFrame(() => {
+        textarea.focus()
+        textarea.setSelectionRange(start, start + unwrapped.length)
+      })
+      return
+    }
+
+    const inner = selected || placeholder
+    const replacement = `${before}${inner}${after}`
     const nextText =
       bodyText.slice(0, start) + replacement + bodyText.slice(end)
     setBodyText(nextText)
     requestAnimationFrame(() => {
       textarea.focus()
-      const cursor = start + replacement.length
-      textarea.setSelectionRange(cursor, cursor)
+      if (selected) {
+        textarea.setSelectionRange(
+          start + before.length,
+          start + before.length + selected.length,
+        )
+      } else {
+        textarea.setSelectionRange(
+          start + before.length,
+          start + before.length + placeholder.length,
+        )
+      }
     })
+  }
+
+  function handleBodyKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+    const key = event.key.toLowerCase()
+    if (key === 'b') {
+      event.preventDefault()
+      applyFormatting('**', '**', 'negrito')
+    } else if (key === 'i') {
+      event.preventDefault()
+      applyFormatting('*', '*', 'itálico')
+    } else if (key === 'e') {
+      event.preventDefault()
+      applyFormatting('`', '`', 'código')
+    } else if (key === 'k') {
+      event.preventDefault()
+      handleInsertLink()
+    }
   }
 
   function handleInsertLink() {
@@ -859,7 +964,8 @@ export function SubmissionPanel({
   const inputClass =
     'mt-1.5 w-full rounded-sm border border-[var(--line)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none'
   const toolButtonClass =
-    'cursor-pointer rounded-sm border border-[var(--line)] bg-[var(--background)] px-2.5 py-1 text-xs text-[var(--ink)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50'
+    'inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded px-2 text-xs font-medium text-[var(--muted)] transition hover:bg-[var(--surface)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40'
+  const wordCount = bodyText.trim() ? bodyText.trim().split(/\s+/).length : 0
 
   return (
     <section
@@ -1208,112 +1314,260 @@ export function SubmissionPanel({
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="submission-body"
-                    className="block text-sm text-[var(--ink)]"
-                  >
-                    Texto do artigo
-                  </label>
-                  <p className="mt-1 text-xs text-[var(--muted)]">
-                    Use a barra abaixo para formatar trechos, títulos, listas,
-                    links e anexar imagens ao corpo do texto.
-                  </p>
-                  <div
-                    role="toolbar"
-                    aria-label="Formatação do artigo"
-                    className="mt-2 flex flex-wrap items-center gap-1.5 rounded-sm border border-[var(--line)] bg-[var(--surface-raised)] p-2"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => applyFormatting('**', '**', 'negrito')}
-                      className={toolButtonClass}
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <label
+                      htmlFor="submission-body"
+                      className="block text-sm font-medium text-[var(--ink)]"
                     >
-                      <strong>Negrito</strong>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyFormatting('*', '*', 'itálico')}
-                      className={toolButtonClass}
-                    >
-                      <em>Itálico</em>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyFormatting('', '', 'Subtítulo', '## ')}
-                      className={toolButtonClass}
-                    >
-                      H2
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyFormatting('', '', 'Seção', '### ')}
-                      className={toolButtonClass}
-                    >
-                      H3
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyFormatting('', '', 'Item da lista', '- ')}
-                      className={toolButtonClass}
-                    >
-                      Lista
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyFormatting('', '', 'Primeiro item', '1. ')}
-                      className={toolButtonClass}
-                    >
-                      1. Lista
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyFormatting('', '', 'Citação', '> ')}
-                      className={toolButtonClass}
-                    >
-                      Citação
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyFormatting('`', '`', 'código')}
-                      className={toolButtonClass}
-                    >
-                      Código
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleInsertLink}
-                      className={toolButtonClass}
-                    >
-                      Link
-                    </button>
-                    <button
-                      type="button"
-                      disabled={inlineImageBusy}
-                      onClick={() => inlineFileInputRef.current?.click()}
-                      className={toolButtonClass}
-                    >
-                      {inlineImageBusy ? 'Enviando imagem…' : 'Anexar imagem'}
-                    </button>
-                    <input
-                      ref={inlineFileInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handleInlineImageSelect}
-                      className="hidden"
-                    />
+                      Texto do artigo
+                    </label>
+                    <span className="text-xs text-[var(--muted)]">
+                      Use a barra ou atalhos de teclado e alterne para{' '}
+                      <strong className="font-medium text-[var(--ink)]">
+                        Pré-visualizar
+                      </strong>{' '}
+                      para conferir o resultado.
+                    </span>
                   </div>
-                  <textarea
-                    ref={bodyTextareaRef}
-                    id="submission-body"
-                    required
-                    rows={12}
-                    value={bodyText}
-                    onChange={(e) => setBodyText(e.target.value)}
-                    placeholder={
-                      'Primeiro parágrafo do artigo...\n\n## Subtítulo\n\nSegundo parágrafo com **destaque**, listas ou imagens...'
-                    }
-                    className={`${inputClass} font-mono text-[13px] leading-relaxed`}
-                  />
+                  <div className="mt-2 overflow-hidden rounded-md border border-[var(--line)] bg-[var(--background)] focus-within:border-[var(--accent)]">
+                    <div
+                      role="toolbar"
+                      aria-label="Formatação do artigo"
+                      className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface-raised)] px-2 py-1.5"
+                    >
+                      <div className="flex flex-wrap items-center gap-0.5">
+                        <button
+                          type="button"
+                          title="Negrito (Ctrl+B)"
+                          aria-label="Negrito (Ctrl+B)"
+                          disabled={editorTab === 'preview'}
+                          onClick={() => applyFormatting('**', '**', 'negrito')}
+                          className={toolButtonClass}
+                        >
+                          <span className="font-bold">B</span>
+                        </button>
+                        <button
+                          type="button"
+                          title="Itálico (Ctrl+I)"
+                          aria-label="Itálico (Ctrl+I)"
+                          disabled={editorTab === 'preview'}
+                          onClick={() => applyFormatting('*', '*', 'itálico')}
+                          className={toolButtonClass}
+                        >
+                          <span className="italic">I</span>
+                        </button>
+                        <button
+                          type="button"
+                          title="Código inline (Ctrl+E)"
+                          aria-label="Código inline (Ctrl+E)"
+                          disabled={editorTab === 'preview'}
+                          onClick={() => applyFormatting('`', '`', 'código')}
+                          className={toolButtonClass}
+                        >
+                          <span className="font-mono text-[11px]">&lt;/&gt;</span>
+                        </button>
+
+                        <span
+                          aria-hidden="true"
+                          className="mx-1 h-4 w-px bg-[var(--line)]"
+                        />
+
+                        <button
+                          type="button"
+                          title="Subtítulo (H2)"
+                          aria-label="Subtítulo (H2)"
+                          disabled={editorTab === 'preview'}
+                          onClick={() => applyFormatting('', '', 'Subtítulo', '## ')}
+                          className={toolButtonClass}
+                        >
+                          H2
+                        </button>
+                        <button
+                          type="button"
+                          title="Seção (H3)"
+                          aria-label="Seção (H3)"
+                          disabled={editorTab === 'preview'}
+                          onClick={() => applyFormatting('', '', 'Seção', '### ')}
+                          className={toolButtonClass}
+                        >
+                          H3
+                        </button>
+
+                        <span
+                          aria-hidden="true"
+                          className="mx-1 h-4 w-px bg-[var(--line)]"
+                        />
+
+                        <button
+                          type="button"
+                          title="Lista com marcadores"
+                          aria-label="Lista com marcadores"
+                          disabled={editorTab === 'preview'}
+                          onClick={() =>
+                            applyFormatting('', '', 'Item da lista', '- ')
+                          }
+                          className={toolButtonClass}
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 16 16"
+                            className="h-3.5 w-3.5 fill-current"
+                          >
+                            <circle cx="2.5" cy="4" r="1.2" />
+                            <rect x="5.5" y="3.2" width="8.5" height="1.6" rx="0.5" />
+                            <circle cx="2.5" cy="8" r="1.2" />
+                            <rect x="5.5" y="7.2" width="8.5" height="1.6" rx="0.5" />
+                            <circle cx="2.5" cy="12" r="1.2" />
+                            <rect x="5.5" y="11.2" width="8.5" height="1.6" rx="0.5" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          title="Lista numerada"
+                          aria-label="Lista numerada"
+                          disabled={editorTab === 'preview'}
+                          onClick={() =>
+                            applyFormatting('', '', 'Primeiro item', '1. ')
+                          }
+                          className={toolButtonClass}
+                        >
+                          <span className="font-mono text-[11px]">1.</span>
+                        </button>
+                        <button
+                          type="button"
+                          title="Citação"
+                          aria-label="Citação"
+                          disabled={editorTab === 'preview'}
+                          onClick={() => applyFormatting('', '', 'Citação', '> ')}
+                          className={toolButtonClass}
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 16 16"
+                            className="h-3.5 w-3.5 fill-current"
+                          >
+                            <path d="M3 4.5h4v4H5.2c0 1.4.6 2.3 1.8 2.8l-.8 1.4C4.1 11.9 3 10.3 3 8.2V4.5zm6.5 0h4v4h-1.8c0 1.4.6 2.3 1.8 2.8l-.8 1.4c-2.1-.8-3.2-2.4-3.2-4.5V4.5z" />
+                          </svg>
+                        </button>
+
+                        <span
+                          aria-hidden="true"
+                          className="mx-1 h-4 w-px bg-[var(--line)]"
+                        />
+
+                        <button
+                          type="button"
+                          title="Inserir link (Ctrl+K)"
+                          aria-label="Inserir link (Ctrl+K)"
+                          disabled={editorTab === 'preview'}
+                          onClick={handleInsertLink}
+                          className={toolButtonClass}
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 16 16"
+                            className="h-3.5 w-3.5 fill-none stroke-current"
+                            strokeWidth="1.5"
+                          >
+                            <path d="M6.8 9.2l2.4-2.4M5.4 10.6l-1 1a2.2 2.2 0 01-3.1-3.1l1.8-1.8a2.2 2.2 0 013.1 0M10.6 5.4l1-1a2.2 2.2 0 013.1 3.1l-1.8 1.8a2.2 2.2 0 01-3.1 0" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          title="Anexar imagem ao corpo (até 4 MB)"
+                          aria-label="Anexar imagem"
+                          disabled={inlineImageBusy || editorTab === 'preview'}
+                          onClick={() => inlineFileInputRef.current?.click()}
+                          className={toolButtonClass}
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 16 16"
+                            className="h-3.5 w-3.5 fill-none stroke-current"
+                            strokeWidth="1.4"
+                          >
+                            <rect x="2" y="3" width="12" height="10" rx="1.5" />
+                            <circle cx="5.5" cy="6.5" r="1" />
+                            <path d="M3 11.5l3-3 2.3 2.2 2-2 2.7 2.8" />
+                          </svg>
+                          {inlineImageBusy && <span>Enviando…</span>}
+                        </button>
+                        <input
+                          ref={inlineFileInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleInlineImageSelect}
+                          className="hidden"
+                        />
+                      </div>
+
+                      <div
+                        role="tablist"
+                        aria-label="Modo do editor"
+                        className="inline-flex rounded border border-[var(--line)] bg-[var(--background)] p-0.5"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={editorTab === 'write'}
+                          onClick={() => setEditorTab('write')}
+                          className={`cursor-pointer rounded px-2.5 py-0.5 text-xs transition ${
+                            editorTab === 'write'
+                              ? 'bg-[var(--surface-raised)] font-medium text-[var(--ink)]'
+                              : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                          }`}
+                        >
+                          Escrever
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={editorTab === 'preview'}
+                          onClick={() => setEditorTab('preview')}
+                          className={`cursor-pointer rounded px-2.5 py-0.5 text-xs transition ${
+                            editorTab === 'preview'
+                              ? 'bg-[var(--surface-raised)] font-medium text-[var(--accent)]'
+                              : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                          }`}
+                        >
+                          Pré-visualizar
+                        </button>
+                      </div>
+                    </div>
+
+                    {editorTab === 'write' ? (
+                      <textarea
+                        ref={bodyTextareaRef}
+                        id="submission-body"
+                        required
+                        rows={13}
+                        value={bodyText}
+                        onChange={(e) => setBodyText(e.target.value)}
+                        onKeyDown={handleBodyKeyDown}
+                        placeholder={
+                          'Primeiro parágrafo do artigo...\n\n## Subtítulo\n\nSegundo parágrafo com **destaque**, listas ou imagens...'
+                        }
+                        className="block w-full resize-y border-0 bg-transparent px-3.5 py-3 font-mono text-[13px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
+                      />
+                    ) : (
+                      <div className="min-h-[18rem] px-4 py-4">
+                        <MarkdownPreview bodyText={bodyText} />
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-[11px] text-[var(--muted)]">
+                      <span>
+                        Atalhos: <kbd className="font-mono text-[var(--ink)]">Ctrl+B</kbd>{' '}
+                        negrito · <kbd className="font-mono text-[var(--ink)]">Ctrl+I</kbd>{' '}
+                        itálico · <kbd className="font-mono text-[var(--ink)]">Ctrl+K</kbd>{' '}
+                        link
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        {wordCount} {wordCount === 1 ? 'palavra' : 'palavras'} ·{' '}
+                        {bodyText.length} caracteres
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="space-y-3">
