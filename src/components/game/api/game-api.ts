@@ -61,16 +61,25 @@ export class GameApi {
       })
     } catch (cause) {
       if (cause instanceof Error && cause.name === 'TimeoutError') {
-        throw new Error('O servidor do jogo demorou para responder. Tente novamente.')
+        throw Object.assign(
+          new Error('O servidor do jogo demorou para responder. Tente novamente.'),
+          { status: 0 },
+        )
       }
-      throw new Error(
-        'Não foi possível conectar ao servidor do jogo. Confira se o backend está em execução.',
+      throw Object.assign(
+        new Error(
+          'Não foi possível conectar ao servidor do jogo. Confira se o backend está em execução.',
+        ),
+        { status: 0 },
       )
     }
-    const data = await response.json()
+    const data = await response.json().catch(() => ({}))
     if (!response.ok) {
       if (response.status === 401 && this.token && !credentials) this.onExpired()
-      throw new Error(data.error || 'Não foi possível concluir a ação.')
+      throw Object.assign(
+        new Error(data.error || 'Não foi possível concluir a ação.'),
+        { status: response.status },
+      )
     }
     return data as T
   }

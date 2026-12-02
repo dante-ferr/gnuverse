@@ -49,34 +49,51 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     }
   }, [])
 
+  const authenticateDirectViaCms = async (form: HTMLFormElement) => {
+    const cmsUrl = resolveCmsBaseUrl()
+    if (!cmsUrl) {
+      throw new Error(
+        'O servidor editorial (CMS) ainda não foi configurado neste ambiente.',
+      )
+    }
+    const data = new FormData(form)
+    const outcome = await authenticateViaCms(cmsUrl, mode, {
+      email: String(data.get('email') || ''),
+      password: String(data.get('password') || ''),
+      nickname:
+        mode === 'register' ? String(data.get('nickname') || '') : undefined,
+    })
+    if (outcome.verificationRequired) {
+      setNotice(outcome.message)
+      return
+    }
+    session.setSessionToken(outcome.token, data.get('remember') === 'on')
+    router.replace(returnTo)
+  }
+
   const authenticate = (form: HTMLFormElement) =>
     feedback.run(async () => {
       const useCmsDirect =
         !returnTo.startsWith('/jogo') || !resolveGameApiUrl()
       if (useCmsDirect) {
-        const cmsUrl = resolveCmsBaseUrl()
-        if (!cmsUrl) {
-          throw new Error(
-            'O servidor editorial (CMS) ainda não foi configurado neste ambiente.',
-          )
-        }
-        const data = new FormData(form)
-        const outcome = await authenticateViaCms(cmsUrl, mode, {
-          email: String(data.get('email') || ''),
-          password: String(data.get('password') || ''),
-          nickname:
-            mode === 'register' ? String(data.get('nickname') || '') : undefined,
-        })
-        if (outcome.verificationRequired) {
-          setNotice(outcome.message)
-          return
-        }
-        session.setSessionToken(outcome.token, data.get('remember') === 'on')
-        router.replace(returnTo)
+        await authenticateDirectViaCms(form)
         return
       }
-      const outcome = await session.authenticate(mode, form, new FormData(form).get('remember') === 'on')
-      if (!outcome.verificationRequired) router.replace(returnTo)
+      try {
+        const outcome = await session.authenticate(
+          mode,
+          form,
+          new FormData(form).get('remember') === 'on',
+        )
+        if (!outcome.verificationRequired) router.replace(returnTo)
+      } catch (cause) {
+        const status = (cause as { status?: number } | null)?.status
+        const canFallbackToCms =
+          Boolean(resolveCmsBaseUrl()) &&
+          (status === 0 || (typeof status === 'number' && status >= 500))
+        if (!canFallbackToCms) throw cause
+        await authenticateDirectViaCms(form)
+      }
     })
 
   return (
