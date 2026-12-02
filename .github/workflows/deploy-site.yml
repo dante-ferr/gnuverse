@@ -35,7 +35,7 @@ jobs:
           # Public CMS and game API URLs (not secrets); repo variable still overrides game API URL.
           CMS_URL: https://gnuverse-cms.vercel.app
           NEXT_PUBLIC_CMS_URL: https://gnuverse-cms.vercel.app
-          NEXT_PUBLIC_GAME_API_URL: ${{ vars.NEXT_PUBLIC_GAME_API_URL || 'https://gnuverse-production.up.railway.app' }}
+          NEXT_PUBLIC_GAME_API_URL: ${{ vars.NEXT_PUBLIC_GAME_API_URL || 'https://gnuverse-game.onrender.com' }}
         run: |
           if [ -n "$CMS_URL" ]; then
             npm run build
