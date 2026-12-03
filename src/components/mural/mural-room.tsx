@@ -484,18 +484,18 @@ export function MuralRoom() {
                   <div>
                     <dt>Pixel vazio ou seu</dt>
                     <dd>
-                      {formatNumber(rules.pixelCost)} <CoinIcon />
+                      {formatNumber(rules.pixelCost)} <CoinIcon /> / {formatNumber(rules.pixelsPerCoin)} px
                     </dd>
                   </div>
                   <div>
                     <dt>Pixel de outra pessoa</dt>
                     <dd>
-                      {formatNumber(rules.overwriteCost)} <CoinIcon />
+                      {formatNumber(rules.overwriteCost)} <CoinIcon /> / {formatNumber(rules.pixelsPerCoin)} px
                     </dd>
                   </div>
                 </dl>
                 <p className={styles.hint}>
-                  Toque ou arraste para marcar pixels e confirme para pintar. Até{' '}
+                  Toque ou arraste para marcar pixels e confirme para pintar. O total é arredondado para cima. Até{' '}
                   {formatNumber(rules.maxPixelsPerPaint)} por vez.
                 </p>
                 <div className={styles.stagedSummary}>

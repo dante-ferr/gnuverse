@@ -18,6 +18,7 @@ const rules = {
     thumbnailSize: THUMB,
     pixelCost: 1,
     overwriteCost: 3,
+    pixelsPerCoin: 1,
     maxPixelsPerPaint: 16,
   },
 }
@@ -260,4 +261,20 @@ test('mural: canvas persists across restart', async () => {
     assert.equal(blame.body.author.nickname, 'dona')
     assert.equal((await call(null, `/api/murals/${id}`)).body.room.painted, 2)
   })
+})
+
+test('mural: pixelsPerCoin rounds the confirmation total up', async () => {
+  rules.mural.pixelsPerCoin = 4
+  try {
+    await withServer(async ({ call, register }) => {
+      const owner = await register('dona')
+      const id = (await call(owner.token, '/api/murals', { name: 'Preço' })).body.room.id as string
+      const paint = (pixels: number[]) => call(owner.token, `/api/murals/${id}/paint`, { pixels })
+      assert.equal((await paint([0, 0, 1])).body.cost, 1)
+      const five = Array.from({ length: 5 }, (_, x) => [x, 1, 1]).flat()
+      assert.equal((await paint(five)).body.cost, 2)
+    })
+  } finally {
+    rules.mural.pixelsPerCoin = 1
+  }
 })

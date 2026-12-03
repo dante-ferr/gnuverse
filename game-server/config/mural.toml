@@ -3,8 +3,9 @@
 # Hot-reloaded by `game:dev` like pipeline.toml. Canvas size is fixed once rooms exist.
 
 canvas_size = 1024 # Width and height of every mural canvas, in pixels
-pixel_cost = 1 # Coins per blank pixel or a pixel the same player painted last
-overwrite_cost = 3 # Coins per pixel painted last by another player
+pixel_cost = 1 # Price units per blank pixel or a pixel the same player painted last
+overwrite_cost = 3 # Price units per pixel painted last by another player
+pixels_per_coin = 4 # Price units per coin; each confirmation's total rounds up
 max_pixels_per_paint = 256 # Staged pixels sent in one confirmation
 max_rooms = 50 # Concurrent mural rooms on this server (each canvas is ~3 MB in RAM while open)
 max_rooms_per_creator = 3 # Mural rooms one non-admin player may own at once

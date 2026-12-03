@@ -3,6 +3,7 @@ export type MuralRules = {
   canvasSize: number
   pixelCost: number
   overwriteCost: number
+  pixelsPerCoin: number
   maxPixelsPerPaint: number
   maxRooms: number
   maxRoomsPerCreator: number
@@ -15,6 +16,7 @@ const integers = {
   canvas_size: { key: 'canvasSize', min: 16, max: 4096, fallback: 1024 },
   pixel_cost: { key: 'pixelCost', min: 0, max: 1_000_000, fallback: 1 },
   overwrite_cost: { key: 'overwriteCost', min: 0, max: 1_000_000, fallback: 3 },
+  pixels_per_coin: { key: 'pixelsPerCoin', min: 1, max: 4096, fallback: 4 },
   max_pixels_per_paint: { key: 'maxPixelsPerPaint', min: 1, max: 4096, fallback: 256 },
   max_rooms: { key: 'maxRooms', min: 1, max: 10_000, fallback: 50 },
   max_rooms_per_creator: { key: 'maxRoomsPerCreator', min: 1, max: 10_000, fallback: 3 },

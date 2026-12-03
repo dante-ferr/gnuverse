@@ -34,9 +34,10 @@ index, never a free RGB value.
    prices every pixel, charges the wallet once, and paints all of them. If the
    wallet cannot pay the total, nothing is painted.
 
-Price per pixel:
+Price per pixel, in units. `pixels_per_coin` (4) units cost one coin; the total of
+each confirmation rounds up to a whole coin, so a single pixel still costs 1 coin.
 
-| Pixel before painting | Price |
+| Pixel before painting | Units |
 | --- | --- |
 | Blank (never painted) | `pixel_cost` (1) |
 | Painted last by the same player | `pixel_cost` (1) |

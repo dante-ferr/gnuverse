@@ -229,7 +229,7 @@ export class MuralService {
   }
 
   private price(room: MuralRoom, user: User, body: Record<string, unknown>) {
-    const { canvasSize: size, palette, maxPixelsPerPaint, pixelCost, overwriteCost } = this.rules.mural
+    const { canvasSize: size, palette, maxPixelsPerPaint, pixelCost, overwriteCost, pixelsPerCoin } = this.rules.mural
     const raw = body.pixels
     if (!Array.isArray(raw) || raw.length === 0 || raw.length % 3 !== 0)
       fail(400, 'Informe os pixels a pintar.')
@@ -245,7 +245,7 @@ export class MuralService {
     }
     const canvas = this.canvases.get(room.id)
     const authorIndex = room.authors.indexOf(user.id) + 1
-    let cost = 0
+    let units = 0
     let overwritten = 0
     const changes: [index: number, color: number][] = []
     for (const [index, color] of requested) {
@@ -253,9 +253,10 @@ export class MuralService {
       if (author !== 0 && canvas.pixels[index] === color) continue
       const foreign = author !== 0 && author !== authorIndex
       if (foreign) overwritten++
-      cost += foreign ? overwriteCost : pixelCost
+      units += foreign ? overwriteCost : pixelCost
       changes.push([index, color])
     }
+    const cost = Math.ceil(units / pixelsPerCoin)
     return { canvas, authorIndex, cost, overwritten, changes }
   }
 
