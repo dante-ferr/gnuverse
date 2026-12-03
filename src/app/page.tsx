@@ -13,6 +13,14 @@ const pillars = [
   },
   {
     number: '02',
+    title: 'Mural Colaborativo',
+    description:
+      'Tela compartilhada em que a comunidade cria pixel art em conjunto usando moedas do jogo.',
+    href: '/mural/',
+    cta: 'Explorar mural',
+  },
+  {
+    number: '03',
     title: 'Blog Autoral',
     description:
       'Textos escritos pelos participantes sobre software livre, acesso à tecnologia e autoria coletiva.',
@@ -20,7 +28,7 @@ const pillars = [
     cta: 'Ler o blog',
   },
   {
-    number: '03',
+    number: '04',
     title: 'Quizzes',
     description: 'Perguntas rápidas para testar e fixar o que aprendemos sobre software livre.',
     href: '/quizzes/',
